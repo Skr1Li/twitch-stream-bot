@@ -1,9 +1,13 @@
 import socket
 
 import pytest
+from aiogram import Dispatcher
+from aiogram.test import Blueprint, BotTestEnvironment
 
 from bot.db import open_database
-from tests.fakes import FakeTwitch
+from tests.fakes import FakeDiscord, FakeTwitch
+
+CHANNEL_ID = -1001234567890
 
 
 @pytest.fixture(autouse=True)
@@ -26,6 +30,26 @@ def db_path(tmp_path):
 @pytest.fixture
 def twitch():
     return FakeTwitch()
+
+
+@pytest.fixture
+def discord():
+    return FakeDiscord()
+
+
+@pytest.fixture
+async def telegram():
+    """Підставний Telegram із каналом, у якому бот адмін."""
+    blueprint = Blueprint()
+    blueprint.add_channel("Стріми", id=CHANNEL_ID, bot_status="administrator")
+    environment = BotTestEnvironment(blueprint=blueprint, dispatcher=Dispatcher())
+    yield environment
+    await environment.dispose()
+
+
+@pytest.fixture
+def channel(telegram):
+    return telegram.chat(CHANNEL_ID)
 
 
 @pytest.fixture

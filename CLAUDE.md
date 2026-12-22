@@ -33,6 +33,7 @@
 | `bot/poller.py` | цикл перевірки |
 | `bot/preview.py` | завантажує прев'ю |
 | `bot/notify_telegram.py`, `bot/notify_discord.py` | надсилають сповіщення |
+| `bot/delivery.py` | чим може закінчитися надсилання: дійшло, не дійшло, невідомо |
 | `bot/access.py` | визначає роль за Telegram ID |
 | `bot/handlers/` | команди й кнопки |
 | `bot/texts.py` | усі тексти бота |

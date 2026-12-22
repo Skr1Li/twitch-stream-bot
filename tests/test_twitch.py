@@ -6,6 +6,7 @@ import pytest
 from bot.models import Streamer
 from bot.twitch import TwitchClient, TwitchError, parse_login
 from tests.factories import OLENKA, TARAS, live
+from tests.fakes import client_for
 
 
 @pytest.fixture
@@ -23,7 +24,7 @@ def clock():
 
 @pytest.fixture
 async def client(twitch, clock):
-    async with twitch.client() as http:
+    async with client_for(twitch) as http:
         yield TwitchClient(http, "client-id", "client-secret", clock=clock)
 
 
@@ -103,7 +104,7 @@ async def test_token_revoked_early_is_replaced(twitch, client):
 
 
 async def test_wrong_secret_is_explained(twitch):
-    async with twitch.client() as http:
+    async with client_for(twitch) as http:
         client = TwitchClient(http, "client-id", "не той секрет")
         with pytest.raises(TwitchError, match="TWITCH_CLIENT_SECRET"):
             await client.get_streams(["101"])
