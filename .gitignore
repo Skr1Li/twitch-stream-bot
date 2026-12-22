@@ -1,0 +1,19 @@
+# Секрети
+.env
+.env.*
+!.env.example
+
+# База
+data/
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+.DS_Store
