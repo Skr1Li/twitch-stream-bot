@@ -32,10 +32,10 @@ async def client(twitch, clock):
 
 
 async def test_live_streams_are_returned_by_channel(twitch, client):
-    twitch.live = [live(OLENKA, title="На Кориці", game="Minecraft")]
+    twitch.live = [live(OLENKA, title="На Полуниці", game="Minecraft")]
 
     assert await client.get_streams(["101", "102"]) == {
-        "101": live(OLENKA, title="На Кориці", game="Minecraft")
+        "101": live(OLENKA, title="На Полуниці", game="Minecraft")
     }
 
 

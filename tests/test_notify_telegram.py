@@ -33,13 +33,13 @@ def button(message):
 
 
 async def test_post_has_preview_text_and_button(notifier, telegram, channel):
-    stream = live(name="Olenka", title="Граємо на Кориці", game="Minecraft", login="olenka_ua")
+    stream = live(name="Olenka", title="Граємо на Полуниці", game="Minecraft", login="olenka_ua")
     await notifier.send(stream, PREVIEW)
 
     [post] = channel.messages
     assert post.photo
     assert telegram.calls.last(SendPhoto).photo.data == PREVIEW
-    assert post.caption == "🔴 Olenka в ефірі\nГраємо на Кориці\nГра: Minecraft"
+    assert post.caption == "🔴 Olenka в ефірі\nГраємо на Полуниці\nГра: Minecraft"
     assert button(post) == ("Дивитися стрім", "https://www.twitch.tv/olenka_ua")
 
 
@@ -60,12 +60,12 @@ async def test_link_in_title_does_not_open_preview(notifier, telegram):
 
 @pytest.mark.parametrize("preview", [PREVIEW, None], ids=["фото", "текст"])
 async def test_special_characters_are_shown_as_is(notifier, channel, preview):
-    stream = live(name="A<b", title="<b>Кориця</b> & <3 &amp;", game="Tom & Jerry <2>")
+    stream = live(name="A<b", title="<b>Полуниця</b> & <3 &amp;", game="Tom & Jerry <2>")
     await notifier.send(stream, preview)
 
     [post] = channel.messages
     assert (post.caption or post.text) == (
-        "🔴 A<b в ефірі\n<b>Кориця</b> & <3 &amp;\nГра: Tom & Jerry <2>"
+        "🔴 A<b в ефірі\n<b>Полуниця</b> & <3 &amp;\nГра: Tom & Jerry <2>"
     )
 
 

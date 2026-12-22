@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 from bot.db import Database
 from bot.models import Broadcast, LiveStream, Settings, Streamer, Target
-from bot.title_filter import mentions_korytsia
+from bot.title_filter import mentions_any
 
 # Стрім, який відновився не пізніше ніж за цей час, вважається тим самим
 _RESUME_WINDOW = timedelta(minutes=10)
@@ -48,7 +48,8 @@ def wanted_targets(title: str, settings: Settings) -> list[Target]:
     targets = []
     if settings.telegram:
         targets.append(Target.TELEGRAM)
-    if settings.discord and (not settings.korytsia_filter or mentions_korytsia(title)):
+    words = settings.active_words
+    if settings.discord and (not words or mentions_any(title, words)):
         targets.append(Target.DISCORD)
     return targets
 

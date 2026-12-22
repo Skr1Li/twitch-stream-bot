@@ -18,7 +18,8 @@ from tests.conftest import CHANNEL_ID
 from tests.factories import NOW, OLENKA, TARAS, live, minutes
 from tests.fakes import WEBHOOK_URL, client_for
 
-WITH = "Граємо на Кориці"
+WORDS = ("полуниця",)
+WITH = "Граємо на Полуниці"
 WITHOUT = "Просто граємо"
 
 
@@ -151,10 +152,18 @@ async def test_stream_that_was_already_running_is_announced(
     assert (in_telegram(), in_discord()) == (["Olenka"], ["Olenka"])
 
 
-# «Кориця» й налаштування
+# Слово фільтра й налаштування
 
 
-async def test_discord_gets_only_korytsia(twitch, poller, in_telegram, in_discord):
+async def test_without_filter_every_stream_goes_to_discord(twitch, poller, in_discord):
+    twitch.live = [live(OLENKA, title=WITHOUT)]
+    await poller.check(NOW)
+
+    assert in_discord() == ["Olenka"]
+
+
+async def test_discord_gets_only_titles_with_word(twitch, db, poller, in_telegram, in_discord):
+    await db.set_filter_words(WORDS)
     twitch.live = [live(OLENKA, title=WITHOUT), live(TARAS, title=WITH)]
 
     await poller.check(NOW)
@@ -163,7 +172,8 @@ async def test_discord_gets_only_korytsia(twitch, poller, in_telegram, in_discor
     assert in_discord() == ["Taras"]
 
 
-async def test_korytsia_in_the_middle_of_stream(twitch, poller, in_telegram, in_discord):
+async def test_word_in_the_middle_of_stream(twitch, db, poller, in_telegram, in_discord):
+    await db.set_filter_words(WORDS)
     for minute, title in enumerate([WITHOUT, WITH, WITH, WITHOUT, WITH]):
         twitch.live = [live(OLENKA, title=title)]
         await poller.check(NOW + minutes(minute))
@@ -190,12 +200,25 @@ async def test_disabled_target_catches_up_when_enabled(
 
 
 async def test_disabled_filter_lets_every_stream_to_discord(twitch, db, poller, in_discord):
+    await db.set_filter_words(WORDS)
     twitch.live = [live(OLENKA, title=WITHOUT)]
     await poller.check(NOW)
-    await db.set_setting(Setting.KORYTSIA_FILTER, False)
-    await poller.check(NOW + minutes(1))
+    assert in_discord() == []
 
+    await db.set_setting(Setting.WORD_FILTER, False)
+    await poller.check(NOW + minutes(1))
     assert in_discord() == ["Olenka"]
+
+
+async def test_new_word_applies_to_running_streams(twitch, db, poller, in_discord):
+    await db.set_filter_words(("вишня",))
+    twitch.live = [live(OLENKA, title="Вишня цвіте"), live(TARAS, title=WITH)]
+    await poller.check(NOW)
+    assert in_discord() == ["Olenka"]
+
+    await db.set_filter_words(WORDS)
+    await poller.check(NOW + minutes(1))
+    assert in_discord() == ["Olenka", "Taras"]
 
 
 # Twitch не відповідає

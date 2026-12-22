@@ -17,14 +17,20 @@ class Setting(StrEnum):
 
     TELEGRAM = "telegram"
     DISCORD = "discord"
-    KORYTSIA_FILTER = "korytsia_filter"
+    WORD_FILTER = "word_filter"
 
 
 @dataclass(frozen=True, slots=True)
 class Settings:
     telegram: bool = True
     discord: bool = True
-    korytsia_filter: bool = True
+    word_filter: bool = True
+    filter_words: tuple[str, ...] = ()
+
+    @property
+    def active_words(self) -> tuple[str, ...]:
+        """Слова, за якими зараз відбираються стріми для Discord. Порожньо, якщо йдуть усі."""
+        return self.filter_words if self.word_filter else ()
 
 
 @dataclass(frozen=True, slots=True)

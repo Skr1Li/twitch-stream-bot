@@ -88,30 +88,51 @@ async def test_removed_moderator_is_forgotten(db):
 # Налаштування
 
 
-async def test_everything_is_on_by_default(db):
-    assert await db.get_settings() == Settings(telegram=True, discord=True, korytsia_filter=True)
+async def test_by_default_everything_is_sent(db):
+    settings = await db.get_settings()
+
+    assert (settings.telegram, settings.discord) == (True, True)
+    assert settings.active_words == ()
 
 
 async def test_switch_changes_only_its_setting(db):
-    await db.set_setting(Setting.KORYTSIA_FILTER, False)
-    assert await db.get_settings() == Settings(telegram=True, discord=True, korytsia_filter=False)
+    await db.set_setting(Setting.WORD_FILTER, False)
+    assert await db.get_settings() == Settings(telegram=True, discord=True, word_filter=False)
 
-    await db.set_setting(Setting.KORYTSIA_FILTER, True)
+    await db.set_setting(Setting.WORD_FILTER, True)
     await db.set_setting(Setting.TELEGRAM, False)
-    assert await db.get_settings() == Settings(telegram=False, discord=True, korytsia_filter=True)
+    assert await db.get_settings() == Settings(telegram=False, discord=True, word_filter=True)
+
+
+async def test_filter_words_are_replaced_and_survive_switching_off(db):
+    await db.set_filter_words(("вишня",))
+    await db.set_filter_words(("полуниця", "Темний ліс"))
+    assert (await db.get_settings()).active_words == ("полуниця", "Темний ліс")
+
+    await db.set_setting(Setting.WORD_FILTER, False)
+    settings = await db.get_settings()
+    assert settings.active_words == ()
+    assert settings.filter_words == ("полуниця", "Темний ліс")
+
+
+async def test_setting_of_older_version_is_ignored(db_path):
+    async with open_database(db_path) as db:
+        await db.set_setting("forgotten_setting", False)
+    async with open_database(db_path) as db:
+        assert await db.get_settings() == Settings()
 
 
 # Стріми
 
 
 async def test_broadcast_keeps_what_twitch_said(db):
-    stream = live(title="На Кориці", game="Minecraft", started_at=NOW - minutes(5))
+    stream = live(title="На Полуниці", game="Minecraft", started_at=NOW - minutes(5))
     broadcast_id = await db.add_broadcast(stream, NOW)
 
     saved = (await db.latest_broadcasts())["101"]
     assert saved.id == broadcast_id
     assert saved.stream_id == stream.stream_id
-    assert (saved.title, saved.game) == ("На Кориці", "Minecraft")
+    assert (saved.title, saved.game) == ("На Полуниці", "Minecraft")
     assert saved.started_at == NOW - minutes(5)
     assert saved.last_seen_at == NOW
     assert saved.offline_since is None

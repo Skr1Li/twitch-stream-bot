@@ -24,7 +24,9 @@ REFUSAL = "лише адмін"
         ("/add olenka_ua", TEAM),
         ("/remove olenka_ua", TEAM),
         ("/list", TEAM),
-        ("/check Кориця", TEAM),
+        ("/check Граємо до ранку", TEAM),
+        ("/filter", ADMIN),
+        ("/filter полуниця", ADMIN),
         ("/settings", ADMIN),
         ("/addmod 555", ADMIN),
         ("/delmod 555", ADMIN),
@@ -48,9 +50,11 @@ async def test_refused_commands_change_nothing(people, db, twitch):
     assert await db.list_streamers() == [OLENKA]
 
     for person in (people.guest, people.moderator):
+        await person.send("/filter полуниця")
         await person.send("/addmod 555")
         await person.send(f"/delmod {MODERATOR_ID}")
     assert await db.list_moderators() == [MODERATOR_ID]
+    assert await db.get_settings() == Settings()
 
 
 async def test_moderator_gains_and_loses_rights_at_once(people):

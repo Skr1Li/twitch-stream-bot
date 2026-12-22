@@ -9,6 +9,8 @@ from bot.models import Setting, Settings, Streamer
 from tests.factories import OLENKA, TARAS, live
 from tests.people import ADMIN_ID, GUEST_ID, MODERATOR_ID
 
+WORDS = ("вишня", "полуниця")
+
 
 @pytest.fixture
 def admin(people):
@@ -123,10 +125,10 @@ async def test_remove_without_nick_shows_example(admin, args):
 async def test_list_shows_live_first_then_the_rest(admin, db, twitch):
     await db.add_streamer(OLENKA)
     await db.add_streamer(TARAS)
-    twitch.live = [live(TARAS, title="Граємо на Кориці")]
+    twitch.live = [live(TARAS, title="Граємо на Полуниці")]
 
     assert await admin.send("/list") == (
-        "🔴 В ефірі: 1\nTaras: Граємо на Кориці\n\nНе в ефірі: 1\nOlenka (olenka_ua)"
+        "🔴 В ефірі: 1\nTaras: Граємо на Полуниці\n\nНе в ефірі: 1\nOlenka (olenka_ua)"
     )
 
 
@@ -194,32 +196,92 @@ async def test_long_list_is_split_into_messages(admin, chats, db, twitch):
 # /check
 
 
-async def test_check_says_whether_title_passes(admin):
-    assert "пройде" in await admin.send("/check Граємо на K0r1tsa")
-    assert "не пройде" in await admin.send("/check Коричневий будинок")
+async def test_check_says_whether_title_passes(admin, db):
+    await db.set_filter_words(WORDS)
+
+    assert "✅ Назва пройде" in await admin.send("/check Граємо на P0lun1tsa")
+    assert "✅ Назва пройде" in await admin.send("/check Цвіте вишня")
+    assert "❌ Назва не пройде" in await admin.send("/check Полуничний пиріг")
 
 
 async def test_check_reminds_that_filter_is_off(admin, db):
-    assert "вимкнено" not in await admin.send("/check Коричневий будинок")
-    await db.set_setting(Setting.KORYTSIA_FILTER, False)
-    reply = await admin.send("/check Коричневий будинок")
+    await db.set_filter_words(WORDS)
+    assert "вимкнено" not in await admin.send("/check Полуничний пиріг")
 
-    assert "не пройде" in reply
-    assert "вимкнено" in reply
+    await db.set_setting(Setting.WORD_FILTER, False)
+    for title, answer in (("Полуничний пиріг", "❌ Назва не"), ("Цвіте вишня", "✅ Назва")):
+        reply = await admin.send(f"/check {title}")
+        assert f"{answer} пройде" in reply
+        assert "вимкнено" in reply
+
+
+async def test_check_before_word_is_set(admin):
+    reply = await admin.send("/check Полуничний пиріг")
+
+    assert "про всі стріми" in reply
+    assert "/filter" in reply
+    assert "пройде" not in reply
 
 
 async def test_check_without_title_shows_example(admin):
-    assert "/check Граємо на Кориці" in await admin.send("/check")
+    assert "/check Граємо до ранку" in await admin.send("/check")
 
 
-async def test_check_reads_long_title_to_the_end(admin):
-    reply = await admin.send("/check " + "а" * 4000 + " Кориця")
+async def test_check_reads_long_title_to_the_end(admin, db):
+    await db.set_filter_words(WORDS)
 
-    assert "пройде" in reply
-    assert "не пройде" not in reply
+    assert "✅ Назва пройде" in await admin.send("/check " + "а" * 4000 + " Полуниця")
 
 
-@pytest.mark.parametrize("command", ["/check", "/add", "/remove"])
+# /filter
+
+
+async def test_filter_replaces_words_and_turns_filter_on(admin, db):
+    await db.set_filter_words(("суниця",))
+    await db.set_setting(Setting.WORD_FILTER, False)
+    reply = await admin.send("/filter вишня, темний ліс")
+
+    assert "«вишня»\nабо «темний ліс»" in reply
+    assert (await db.get_settings()).active_words == ("вишня", "темний ліс")
+
+
+async def test_filter_without_words_shows_what_is_set(admin, db):
+    reply = await admin.send("/filter")
+    assert "про всі стріми" in reply
+    assert "/filter полуниця" in reply
+
+    await db.set_filter_words(WORDS)
+    reply = await admin.send("/filter")
+    assert "«вишня»\nабо «полуниця»" in reply
+    assert "/filter полуниця" in reply
+    assert "вимкнено" not in reply
+
+    await db.set_setting(Setting.WORD_FILTER, False)
+    reply = await admin.send("/filter")
+    assert "«вишня»\nабо «полуниця»" in reply
+    assert "вимкнено" in reply
+
+
+@pytest.mark.parametrize("args", ["🍓", ", ,", "!!!"])
+async def test_filter_needs_letters_or_digits(admin, db, args):
+    await db.set_filter_words(WORDS)
+    reply = await admin.send(f"/filter {args}")
+
+    assert "літер" in reply
+    assert "/filter полуниця" in reply
+    assert (await db.get_settings()).filter_words == WORDS
+
+
+async def test_many_words_are_split_into_messages(admin, chats, db):
+    words = [f"слово{number}" for number in range(400)]
+    for command in ("/filter " + ",".join(words), "/filter", "/settings"):
+        reply = await admin.send(command)
+        assert all(f"«{word}»" in reply for word in words)
+
+    assert all(len(call.text) <= 4096 for call in chats.calls.all(SendMessage))
+
+
+@pytest.mark.parametrize("command", ["/check", "/add", "/remove", "/filter"])
 async def test_answer_to_very_long_text_fits_into_message(admin, chats, command):
     await admin.send(f"{command} " + "а" * (4096 - len(command) - 1))
 
@@ -234,6 +296,8 @@ async def test_text_from_people_and_twitch_is_not_markup(admin, db, twitch):
     assert nasty in await admin.send(f"/check {nasty}")
     assert nasty in await admin.send(f"/add {nasty}")
     assert nasty in await admin.send(f"/remove {nasty}")
+    for command in (f"/filter {nasty}", "/filter", "/settings"):
+        assert nasty in await admin.send(command)
 
     twitch.streamers = [Streamer("7", "nasty", nasty)]
     assert nasty in await admin.send("/add nasty")
@@ -246,21 +310,33 @@ async def test_text_from_people_and_twitch_is_not_markup(admin, db, twitch):
 
 
 async def test_settings_show_current_state(admin, db):
+    await db.set_filter_words(WORDS)
     await db.set_setting(Setting.DISCORD, False)
-    await admin.send("/settings")
+    reply = await admin.send("/settings")
 
-    assert admin.buttons() == ["✅ Telegram", "❌ Discord", "✅ Фільтр «Кориця»"]
+    assert admin.buttons() == ["✅ Telegram", "❌ Discord", "✅ Фільтр за словом"]
+    assert "«вишня»\nабо «полуниця»" in reply
+
+
+async def test_filter_cannot_be_turned_on_before_word_is_set(admin, db):
+    assert "/filter полуниця" in await admin.send("/settings")
+    assert admin.buttons() == ["✅ Telegram", "✅ Discord", "❌ Фільтр за словом"]
+
+    assert "/filter полуниця" in await admin.click("Фільтр")
+    assert admin.buttons() == ["✅ Telegram", "✅ Discord", "❌ Фільтр за словом"]
+    assert await db.get_settings() == Settings()
 
 
 @pytest.mark.parametrize(
     ("label", "changed"),
     [
-        ("Telegram", Settings(telegram=False)),
-        ("Discord", Settings(discord=False)),
-        ("Кориця", Settings(korytsia_filter=False)),
+        ("Telegram", Settings(telegram=False, filter_words=WORDS)),
+        ("Discord", Settings(discord=False, filter_words=WORDS)),
+        ("Фільтр", Settings(word_filter=False, filter_words=WORDS)),
     ],
 )
 async def test_button_turns_setting_off_and_on(admin, db, label, changed):
+    await db.set_filter_words(WORDS)
     await admin.send("/settings")
 
     assert "вимкнено" in await admin.click(label)
@@ -268,7 +344,7 @@ async def test_button_turns_setting_off_and_on(admin, db, label, changed):
     assert [label in button for button in admin.buttons() if button.startswith("❌")] == [True]
 
     assert "увімкнено" in await admin.click(label)
-    assert await db.get_settings() == Settings()
+    assert await db.get_settings() == Settings(filter_words=WORDS)
     assert not [button for button in admin.buttons() if button.startswith("❌")]
 
 

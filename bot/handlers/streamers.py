@@ -8,7 +8,7 @@ from aiogram.types import Message
 from bot import texts
 from bot.db import Database
 from bot.handlers.common import reply
-from bot.title_filter import mentions_korytsia
+from bot.title_filter import mentions_any
 from bot.twitch import TwitchClient, TwitchError, parse_login
 
 _log = logging.getLogger(__name__)
@@ -76,11 +76,5 @@ async def check(message: Message, command: CommandObject, db: Database) -> None:
         await reply(message, texts.CHECK_USAGE)
         return
     settings = await db.get_settings()
-    await reply(
-        message,
-        texts.check(
-            command.args,
-            passes=mentions_korytsia(command.args),
-            filter_enabled=settings.korytsia_filter,
-        ),
-    )
+    passes = mentions_any(command.args, settings.filter_words)
+    await reply(message, texts.check(command.args, settings, passes=passes))

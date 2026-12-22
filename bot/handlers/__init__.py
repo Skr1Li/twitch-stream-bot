@@ -16,6 +16,7 @@ _COMMANDS = [
     ("remove", Role.MODERATOR, streamers.remove),
     ("list", Role.MODERATOR, streamers.show_list),
     ("check", Role.MODERATOR, streamers.check),
+    ("filter", Role.ADMIN, admin.set_filter),
     ("settings", Role.ADMIN, admin.show_settings),
     ("addmod", Role.ADMIN, admin.add_moderator),
     ("delmod", Role.ADMIN, admin.remove_moderator),

@@ -18,12 +18,12 @@ async def notifier(discord):
 
 
 async def test_embed_has_same_data_as_telegram(notifier, discord):
-    stream = live(name="Olenka", title="Граємо на Кориці", game="Minecraft", login="olenka_ua")
+    stream = live(name="Olenka", title="Граємо на Полуниці", game="Minecraft", login="olenka_ua")
     await notifier.send(stream, PREVIEW)
 
     [message] = discord.messages
     assert message.embed["author"]["name"] == "🔴 Olenka в ефірі"
-    assert message.embed["title"] == "Граємо на Кориці"
+    assert message.embed["title"] == "Граємо на Полуниці"
     assert message.embed["fields"] == [{"name": "Гра", "value": "Minecraft"}]
     assert message.embed["description"] == "[Дивитися стрім](https://www.twitch.tv/olenka_ua)"
     assert message.embed["url"] == "https://www.twitch.tv/olenka_ua"

@@ -1,11 +1,12 @@
 """База SQLite: стрімери, стріми, надіслані сповіщення, модератори й налаштування.
 
-Кожен метод це один SQL-запит з автоматичною фіксацією: він або виконався цілком, або ні.
+Кожна зміна це один SQL-запит з автоматичною фіксацією: він або виконався цілком, або ні.
 Тому цикл перевірки й команди безпечно користуються одним з'єднанням.
 """
 
+import json
 import sqlite3
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -42,6 +43,12 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE TABLE IF NOT EXISTS moderators (telegram_id INTEGER PRIMARY KEY);
 
 CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, enabled INTEGER NOT NULL);
+
+-- Рядок завжди один: слова змінюються всі разом
+CREATE TABLE IF NOT EXISTS filter_words (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    words TEXT NOT NULL
+);
 """
 
 
@@ -193,7 +200,12 @@ class Database:
     async def get_settings(self) -> Settings:
         """Налаштування. Чого немає в базі, те має значення за замовчуванням."""
         rows = await self._rows("SELECT name, enabled FROM settings")
-        return Settings(**{row["name"]: bool(row["enabled"]) for row in rows})
+        # Старіша версія бота могла лишити налаштування, якого вже немає
+        switches = {row["name"]: bool(row["enabled"]) for row in rows if row["name"] in Setting}
+        words = await self._rows("SELECT words FROM filter_words")
+        return Settings(
+            **switches, filter_words=tuple(json.loads(words[0]["words"])) if words else ()
+        )
 
     async def set_setting(self, setting: Setting, enabled: bool) -> None:
         await self._change(
@@ -201,6 +213,13 @@ class Database:
             " ON CONFLICT (name) DO UPDATE SET enabled = excluded.enabled",
             setting,
             enabled,
+        )
+
+    async def set_filter_words(self, words: Sequence[str]) -> None:
+        await self._change(
+            "INSERT INTO filter_words (id, words) VALUES (1, ?)"
+            " ON CONFLICT (id) DO UPDATE SET words = excluded.words",
+            json.dumps(words, ensure_ascii=False),
         )
 
     async def _change(self, sql: str, *params: object) -> bool:

@@ -1,4 +1,4 @@
-"""Команди адміна: /settings, /addmod, /delmod, /mods."""
+"""Команди адміна: /filter, /settings, /addmod, /delmod, /mods."""
 
 import re
 from contextlib import suppress
@@ -13,6 +13,7 @@ from bot.access import Access, Role
 from bot.db import Database
 from bot.handlers.common import reply
 from bot.models import Setting, Settings
+from bot.title_filter import parse_words
 
 
 class SettingButton(CallbackData, prefix="setting"):
@@ -22,14 +23,31 @@ class SettingButton(CallbackData, prefix="setting"):
     enabled: bool
 
 
+async def set_filter(message: Message, command: CommandObject, db: Database) -> None:
+    if not command.args:
+        await reply(message, texts.filter_state(await db.get_settings()))
+        return
+    words = parse_words(command.args)
+    if not words:
+        await reply(message, texts.FILTER_NEEDS_LETTERS)
+        return
+    await db.set_filter_words(words)
+    await db.set_setting(Setting.WORD_FILTER, True)
+    await reply(message, texts.filter_saved(words))
+
+
 async def show_settings(message: Message, db: Database) -> None:
-    await reply(message, texts.SETTINGS, _keyboard(await db.get_settings()))
+    settings = await db.get_settings()
+    await reply(message, texts.settings(settings.filter_words), _keyboard(settings))
 
 
 async def change_setting(
     callback: CallbackQuery, callback_data: SettingButton, db: Database
 ) -> None:
     setting, enabled = callback_data.setting, callback_data.enabled
+    if setting is Setting.WORD_FILTER and not (await db.get_settings()).filter_words:
+        await callback.answer(texts.FILTER_NEEDS_WORD, show_alert=True)
+        return
     await db.set_setting(setting, enabled)
     # Telegram відмовляє, якщо кнопки вже такі, як треба, або повідомлення надто старе
     with suppress(TelegramBadRequest):
@@ -73,9 +91,13 @@ async def show_moderators(message: Message, db: Database) -> None:
 
 def _keyboard(settings: Settings) -> InlineKeyboardMarkup:
     """По кнопці на налаштування: напис показує, що є зараз, натискання змінює на протилежне."""
+    states = {
+        Setting.TELEGRAM: settings.telegram,
+        Setting.DISCORD: settings.discord,
+        Setting.WORD_FILTER: bool(settings.active_words),
+    }
     rows = []
-    for setting in Setting:
-        enabled = getattr(settings, setting)
+    for setting, enabled in states.items():
         button = InlineKeyboardButton(
             text=texts.setting_button(setting, enabled=enabled),
             callback_data=SettingButton(setting=setting, enabled=not enabled).pack(),

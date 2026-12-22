@@ -114,21 +114,25 @@ async def test_new_nick_is_saved(tracked):
     assert saved == {"101": ("olenka_live", "OlenkaLive"), "102": ("taras", "Taras")}
 
 
-ALL = Settings()
-WITH = "Граємо на Кориці"
+WORDS = {"filter_words": ("вишня", "полуниця")}
+WITH = "Граємо на Полуниці"
 WITHOUT = "Просто граємо"
 
 
 @pytest.mark.parametrize(
     ("title", "settings", "targets"),
     [
-        (WITH, ALL, {Target.TELEGRAM, Target.DISCORD}),
-        (WITHOUT, ALL, {Target.TELEGRAM}),
-        (WITHOUT, Settings(korytsia_filter=False), {Target.TELEGRAM, Target.DISCORD}),
-        (WITH, Settings(telegram=False), {Target.DISCORD}),
-        (WITH, Settings(discord=False), {Target.TELEGRAM}),
-        (WITHOUT, Settings(discord=False, korytsia_filter=False), {Target.TELEGRAM}),
-        (WITH, Settings(telegram=False, discord=False), set()),
+        # Слова ще не задали
+        (WITHOUT, Settings(), {Target.TELEGRAM, Target.DISCORD}),
+        # Слова задано
+        (WITH, Settings(**WORDS), {Target.TELEGRAM, Target.DISCORD}),
+        (WITHOUT, Settings(**WORDS), {Target.TELEGRAM}),
+        (WITHOUT, Settings(**WORDS, word_filter=False), {Target.TELEGRAM, Target.DISCORD}),
+        # Telegram або Discord вимкнено
+        (WITH, Settings(**WORDS, telegram=False), {Target.DISCORD}),
+        (WITH, Settings(**WORDS, discord=False), {Target.TELEGRAM}),
+        (WITHOUT, Settings(discord=False), {Target.TELEGRAM}),
+        (WITH, Settings(**WORDS, telegram=False, discord=False), set()),
     ],
 )
 def test_targets_depend_on_title_and_settings(title, settings, targets):

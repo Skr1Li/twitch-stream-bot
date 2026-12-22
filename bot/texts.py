@@ -4,7 +4,7 @@ from collections.abc import Iterable, Sequence
 from html import escape
 
 from bot.access import Role
-from bot.models import LiveStream, Setting, Streamer
+from bot.models import LiveStream, Setting, Settings, Streamer
 
 _MAX_MESSAGE = 4096
 # Довшої назви стріму на Twitch не буває, тож довше не цитуємо
@@ -96,29 +96,72 @@ def streamers_without_twitch(everyone: Sequence[Streamer]) -> str:
 
 # Фільтр
 
-CHECK_USAGE = "Напишіть назву стріму, наприклад:\n<code>/check Граємо на Кориці</code>"
+FILTER_USAGE = (
+    "Щоб задати слово, напишіть, наприклад:\n"
+    "<code>/filter полуниця</code>\n"
+    "Кілька слів або висловів розділяйте комою:\n"
+    "<code>/filter Minecraft, майнкрафт</code>\n"
+    "Нові слова замінюють попередні."
+)
+FILTER_NEEDS_LETTERS = f"У слові для фільтра мають бути літери або цифри.\n\n{FILTER_USAGE}"
+FILTER_NEEDS_WORD = "Спершу задайте слово, наприклад: /filter полуниця"
+CHECK_USAGE = "Напишіть назву стріму, наприклад:\n<code>/check Граємо до ранку</code>"
+
+_NO_WORD = "Слова для фільтра ще немає, тому в Discord ідуть сповіщення про всі стріми."
 
 
-def check(title: str, *, passes: bool, filter_enabled: bool) -> str:
+def filter_state(settings: Settings) -> str:
+    """Що фільтр робить зараз і як це змінити."""
+    if settings.active_words:
+        text = (
+            "У Discord ідуть лише стріми, у назві яких є:\n"
+            f"{_either(settings.active_words)}\n\nНе фільтрувати: /settings"
+        )
+    elif settings.filter_words:
+        text = (
+            "Фільтр вимкнено, тому в Discord ідуть сповіщення про всі стріми.\n"
+            f"Увімкнути: /settings\n\nСлова фільтра:\n{_either(settings.filter_words)}"
+        )
+    else:
+        text = _NO_WORD
+    return f"{text}\n\n{FILTER_USAGE}"
+
+
+def filter_saved(words: Sequence[str]) -> str:
+    return (
+        f"Готово. У Discord ітимуть лише стріми, у назві яких є:\n{_either(words)}\n\n"
+        "Перевірити назву: /check\nНе фільтрувати: /settings"
+    )
+
+
+def check(title: str, settings: Settings, *, passes: bool) -> str:
+    if not settings.filter_words:
+        return f"{_quote(title)}\n{_NO_WORD}\n\nСлово задає адмін: /filter"
     result = "✅ Назва пройде фільтр" if passes else "❌ Назва не пройде фільтр"
     text = f"{_quote(title)}\n{result}"
-    if not filter_enabled:
+    if not settings.word_filter:
         text += "\n\nЗараз фільтр вимкнено, тому на назви бот не зважає."
     return text
 
 
 # Налаштування
 
-SETTINGS = (
-    "Сповіщення про стріми. Натисніть, щоб увімкнути або вимкнути.\n"
-    "Фільтр «Кориця» діє лише в Discord."
-)
-
 _SETTINGS = {
     Setting.TELEGRAM: "Telegram",
     Setting.DISCORD: "Discord",
-    Setting.KORYTSIA_FILTER: "Фільтр «Кориця»",
+    Setting.WORD_FILTER: "Фільтр за словом",
 }
+
+
+def settings(filter_words: Sequence[str]) -> str:
+    if filter_words:
+        about_filter = (
+            "Фільтр діє лише в Discord: лишає стріми, у назві яких є\n"
+            f"{_either(filter_words)}\n\nЗмінити слова: /filter"
+        )
+    else:
+        about_filter = f"{_NO_WORD}\nЗадати слово: <code>/filter полуниця</code>"
+    return f"Сповіщення про стріми. Натисніть, щоб увімкнути або вимкнути.\n\n{about_filter}"
 
 
 def setting_button(setting: Setting, *, enabled: bool) -> str:
@@ -180,6 +223,11 @@ def split(text: str) -> list[str]:
 
 def _list(title: str, lines: Iterable[str]) -> str:
     return "\n".join([title, *lines])
+
+
+def _either(words: Iterable[str]) -> str:
+    """Слова фільтра, кожне з нового рядка: досить будь-якого з них."""
+    return "\nабо ".join(map(_quote, words))
 
 
 def _live(stream: LiveStream) -> str:
