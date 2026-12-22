@@ -19,6 +19,7 @@ from aiogram.types import (
 )
 from aiohttp import ClientConnectorError
 
+from bot import texts
 from bot.delivery import DeliveryUnknown, NotDelivered
 from bot.models import LiveStream
 
@@ -30,7 +31,7 @@ class TelegramNotifier:
 
     async def send(self, stream: LiveStream, preview: bytes | None) -> None:
         text = _text(stream)
-        button = InlineKeyboardButton(text="Дивитися стрім", url=stream.url)
+        button = InlineKeyboardButton(text=texts.WATCH, url=stream.url)
         keyboard = InlineKeyboardMarkup(inline_keyboard=[[button]])
         try:
             if preview is not None:
@@ -67,9 +68,9 @@ class TelegramNotifier:
 
 
 def _text(stream: LiveStream) -> str:
-    lines = [f"🔴 <b>{escape(stream.name)}</b> в ефірі"]
+    lines = [texts.on_air(f"<b>{escape(stream.name)}</b>")]
     if stream.title:
         lines.append(escape(stream.title))
     if stream.game:
-        lines.append(f"Гра: {escape(stream.game)}")
+        lines.append(f"{texts.GAME}: {escape(stream.game)}")
     return "\n".join(lines)

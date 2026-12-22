@@ -4,6 +4,7 @@
 Тому цикл перевірки й команди безпечно користуються одним з'єднанням.
 """
 
+import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -44,13 +45,26 @@ CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, enabled INTEGER NOT 
 """
 
 
+class DatabaseUnavailable(Exception):
+    """Файл бази не вдалося відкрити."""
+
+
 @asynccontextmanager
 async def open_database(path: Path) -> AsyncIterator["Database"]:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    async with aiosqlite.connect(path, isolation_level=None) as connection:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        connection = await aiosqlite.connect(path, isolation_level=None)
+    except (OSError, sqlite3.Error) as error:
+        raise DatabaseUnavailable(f"{path}: {error}") from error
+    try:
         connection.row_factory = aiosqlite.Row
-        await connection.executescript(_SCHEMA)
+        try:
+            await connection.executescript(_SCHEMA)
+        except sqlite3.Error as error:
+            raise DatabaseUnavailable(f"{path}: {error}") from error
         yield Database(connection)
+    finally:
+        await connection.close()
 
 
 class Database:

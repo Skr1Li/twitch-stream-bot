@@ -35,7 +35,7 @@
 | `bot/notify_telegram.py`, `bot/notify_discord.py` | надсилають сповіщення |
 | `bot/delivery.py` | чим може закінчитися надсилання: дійшло, не дійшло, невідомо |
 | `bot/access.py` | визначає роль за Telegram ID |
-| `bot/handlers/` | команди й кнопки |
+| `bot/handlers/` | команди й кнопки; таблиця, кому що дозволено, у `__init__.py` |
 | `bot/texts.py` | усі тексти бота |
 | `tests/` | тести |
 
@@ -44,7 +44,7 @@
 | Команда | Що робить |
 |---|---|
 | `uv sync` | установлює залежності |
-| `uv run python -m bot` | запускає бота, потрібен заповнений `.env` |
+| `uv run --env-file .env python -m bot` | запускає бота, потрібен заповнений `.env` |
 | `uv run pytest` | проганяє тести |
 | `uv run ruff check .` | лінтер |
 | `uv run ruff format .` | форматування |

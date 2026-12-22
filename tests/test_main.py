@@ -1,0 +1,73 @@
+"""Запуск: зрозумілі пояснення замість помилок у коді й журнал без секретів."""
+
+import logging
+
+import pytest
+from aiogram import Bot
+from aiogram.exceptions import TelegramNetworkError, TelegramUnauthorizedError
+from aiogram.methods import GetMe
+
+from bot.__main__ import main, setup_logging
+from bot.notify_discord import DiscordNotifier
+from tests.factories import live
+from tests.fakes import WEBHOOK_URL, client_for
+from tests.test_config import VALID
+
+
+@pytest.fixture(autouse=True)
+def restore_logging():
+    levels = {name: logging.getLogger(name).level for name in (None, "httpx", "httpcore")}
+    yield
+    for name, level in levels.items():
+        logging.getLogger(name).setLevel(level)
+
+
+@pytest.fixture
+def env(monkeypatch, tmp_path):
+    for name, value in VALID.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "bot.db"))
+
+
+def test_wrong_settings_are_explained(env, monkeypatch):
+    monkeypatch.delenv("ADMIN_IDS")
+
+    with pytest.raises(SystemExit, match="ADMIN_IDS"):
+        main()
+
+
+@pytest.mark.parametrize("place", ["file/bot.db", "file"], ids=["папки немає", "не база"])
+def test_unusable_database_is_explained(env, monkeypatch, tmp_path, place):
+    (tmp_path / "file").write_text("це не база")
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / place))
+
+    with pytest.raises(SystemExit, match="DATABASE_PATH"):
+        main()
+
+
+@pytest.mark.parametrize(
+    ("error", "explanation"),
+    [
+        (TelegramUnauthorizedError(GetMe(), "Unauthorized"), "TELEGRAM_BOT_TOKEN"),
+        (TelegramNetworkError(GetMe(), "ClientConnectorError"), "Немає зв'язку з Telegram"),
+    ],
+)
+def test_telegram_refusal_is_explained(env, monkeypatch, error, explanation):
+    async def refuse(self):
+        raise error
+
+    monkeypatch.setattr(Bot, "me", refuse)
+
+    with pytest.raises(SystemExit, match=explanation):
+        main()
+
+
+async def test_log_does_not_show_webhook_address(discord, caplog):
+    caplog.set_level(logging.DEBUG)
+    setup_logging()
+
+    async with client_for(discord) as http:
+        await DiscordNotifier(http, WEBHOOK_URL).send(live(), None)
+
+    assert discord.messages
+    assert "webhook-secret" not in caplog.text

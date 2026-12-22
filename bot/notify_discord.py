@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 
+from bot import texts
 from bot.delivery import DeliveryUnknown, NotDelivered, TargetGone
 from bot.models import LiveStream
 
@@ -50,15 +51,15 @@ class DiscordNotifier:
 
 def _payload(stream: LiveStream, *, with_preview: bool) -> dict[str, Any]:
     embed: dict[str, Any] = {
-        "author": {"name": f"🔴 {stream.name} в ефірі", "url": stream.url},
+        "author": {"name": texts.on_air(stream.name), "url": stream.url},
         "url": stream.url,
-        "description": f"[Дивитися стрім]({stream.url})",
+        "description": f"[{texts.WATCH}]({stream.url})",
         "color": _TWITCH_PURPLE,
     }
     if stream.title:
         embed["title"] = stream.title[:_MAX_TITLE]
     if stream.game:
-        embed["fields"] = [{"name": "Гра", "value": stream.game}]
+        embed["fields"] = [{"name": texts.GAME, "value": stream.game}]
     if with_preview:
         embed["image"] = {"url": "attachment://preview.jpg"}
     # Порожній parse забороняє будь-які згадки, навіть якщо в назві є @everyone
