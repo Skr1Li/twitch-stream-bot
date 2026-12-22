@@ -68,8 +68,8 @@ def already_added(streamer: Streamer) -> str:
     return f"{_channel(streamer)} уже є в списку.\nЩоб прибрати: /remove {escape(streamer.login)}"
 
 
-def removed(streamer: Streamer) -> str:
-    return f"Прибрано: {_channel(streamer)}"
+def removed(streamers: Iterable[Streamer]) -> str:
+    return f"Прибрано: {', '.join(map(_channel, streamers))}"
 
 
 def not_in_list(login: str) -> str:
@@ -104,6 +104,8 @@ FILTER_USAGE = (
     "Нові слова замінюють попередні."
 )
 FILTER_NEEDS_LETTERS = f"У слові для фільтра мають бути літери або цифри.\n\n{FILTER_USAGE}"
+MAX_FILTER = 1000
+FILTER_TOO_LONG = f"Задовго: усі слова разом мають вміститися в {MAX_FILTER} символів."
 FILTER_NEEDS_WORD = "Спершу задайте слово, наприклад: /filter полуниця"
 CHECK_USAGE = "Напишіть назву стріму, наприклад:\n<code>/check Граємо до ранку</code>"
 

@@ -50,8 +50,8 @@ async def remove(message: Message, command: CommandObject, db: Database) -> None
         await reply(message, texts.not_a_channel(command.args, texts.REMOVE_USAGE))
         return
 
-    streamer = await db.remove_streamer(login)
-    await reply(message, texts.removed(streamer) if streamer else texts.not_in_list(login))
+    removed = await db.remove_streamer(login)
+    await reply(message, texts.removed(removed) if removed else texts.not_in_list(login))
 
 
 async def show_list(message: Message, db: Database, twitch: TwitchClient) -> None:

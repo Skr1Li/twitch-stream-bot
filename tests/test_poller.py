@@ -303,6 +303,54 @@ async def test_unknown_outcome_is_not_repeated(twitch, telegram, discord, poller
     assert len(discord.requests) == 1
 
 
+async def test_silent_telegram_does_not_lose_every_new_stream(
+    twitch, telegram, poller, in_telegram, in_discord
+):
+    """Telegram завис: зайвих спроб у цій перевірці немає, решта стрімів чекає наступної."""
+    twitch.live = [live(OLENKA), live(TARAS)]
+    lost = TelegramNetworkError(SendPhoto(chat_id=CHANNEL_ID, photo="x"), "Request timeout error")
+    lost.original = TimeoutError()
+    telegram.on(SendPhoto).raises(lost, times=1)
+
+    await poller.check(NOW)
+    assert telegram.calls.count(SendPhoto) == 1
+    assert in_discord() == ["Olenka", "Taras"]
+
+    await poller.check(NOW + minutes(1))
+    assert in_telegram() == ["Taras"]
+
+
+async def test_unreachable_discord_is_asked_once_per_check(twitch, discord, poller, in_discord):
+    twitch.live = [live(OLENKA), live(TARAS)]
+
+    def unreachable(request):
+        raise httpx.ConnectTimeout("", request=request)
+
+    discord.broken = unreachable
+    await poller.check(NOW)
+    assert len(discord.requests) == 1
+
+    discord.broken = None
+    await poller.check(NOW + minutes(1))
+    assert in_discord() == ["Olenka", "Taras"]
+
+
+async def test_failure_with_one_stream_does_not_stop_the_others(
+    twitch, poller, in_telegram, monkeypatch, caplog
+):
+    async def load(http, thumbnail_url, now):
+        if "olenka" in thumbnail_url:
+            raise ValueError("помилка в коді")
+
+    monkeypatch.setattr("bot.poller.load_preview", load)
+    twitch.live = [live(OLENKA), live(TARAS, thumbnail_url="https://static-cdn.jtvnw.net/taras")]
+
+    await poller.check(NOW)
+
+    assert in_telegram() == ["Taras"]
+    assert "olenka_ua" in caplog.text
+
+
 async def test_stop_in_the_middle_of_sending_does_not_make_duplicate(
     twitch, db, make_poller, in_telegram
 ):

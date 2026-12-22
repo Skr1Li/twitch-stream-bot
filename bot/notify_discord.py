@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 
 from bot import texts
-from bot.delivery import DeliveryUnknown, NotDelivered, TargetGone
+from bot.delivery import DeliveryUnknown, NoConnection, NotDelivered, TargetGone
 from bot.models import LiveStream
 
 _TWITCH_PURPLE = 0x9146FF
@@ -34,7 +34,7 @@ class DiscordNotifier:
                     files={"files[0]": ("preview.jpg", preview, "image/jpeg")},
                 )
         except (httpx.ConnectError, httpx.ConnectTimeout) as error:
-            raise NotDelivered("немає зв'язку з Discord") from error
+            raise NoConnection("немає зв'язку з Discord") from error
         except httpx.HTTPError as error:
             raise DeliveryUnknown("зв'язок із Discord обірвався") from error
 

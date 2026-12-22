@@ -9,7 +9,7 @@ import re
 import unicodedata
 from collections.abc import Iterable
 from functools import cache
-from itertools import groupby
+from itertools import groupby, pairwise
 
 # Латинські літери й цифри всередині кириличного слова: на що вони схожі
 _LOOKS = str.maketrans("abcehiklmnoptuwxy01346", "авсенікімпортишхуоізчб")
@@ -111,7 +111,11 @@ def _tokens(phrase: str) -> list[str]:
 def _pattern(phrase: str) -> re.Pattern[str]:
     tokens = _tokens(phrase)
     before, after = (_DIGIT if tokens[edge].isdigit() else _LETTER for edge in (0, -1))
-    words = r"[\W_]*".join(map(_forms, tokens))
+    words = _forms(tokens[0])
+    for previous, token in pairwise(tokens):
+        # Полуниця РП пишуть і разом, але 1.20 це не 120
+        gap = "+" if previous.isdigit() and token.isdigit() else "*"
+        words += rf"[\W_]{gap}{_forms(token)}"
     # У хештегу «на» пишуть разом зі словом: #наполуниці
     return re.compile(rf"(?:(?<!{before})|(?i:(?<=#на))){words}(?!{after})")
 

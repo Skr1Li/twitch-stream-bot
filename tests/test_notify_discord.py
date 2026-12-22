@@ -3,7 +3,7 @@
 import httpx
 import pytest
 
-from bot.delivery import DeliveryUnknown, NotDelivered, TargetGone
+from bot.delivery import DeliveryUnknown, NoConnection, NotDelivered, TargetGone
 from bot.notify_discord import DiscordNotifier
 from tests.factories import live
 from tests.fakes import WEBHOOK_URL, client_for
@@ -110,8 +110,8 @@ def raising(error):
     [
         (lambda request: httpx.Response(400, json={"message": "Invalid Form Body"}), NotDelivered),
         (lambda request: httpx.Response(502, text="<html>Bad Gateway</html>"), NotDelivered),
-        (raising(httpx.ConnectError), NotDelivered),
-        (raising(httpx.ConnectTimeout), NotDelivered),
+        (raising(httpx.ConnectError), NoConnection),
+        (raising(httpx.ConnectTimeout), NoConnection),
         (raising(httpx.ReadTimeout), DeliveryUnknown),
         (raising(httpx.RemoteProtocolError), DeliveryUnknown),
         (lambda request: httpx.Response(504, text="<html>Gateway Timeout</html>"), DeliveryUnknown),

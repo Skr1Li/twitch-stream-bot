@@ -19,6 +19,10 @@ class NotDelivered(Exception):
         self.retry_after = retry_after
 
 
+class NoConnection(NotDelivered):
+    """З'єднатися не вдалося, тож надсилання навіть не почалося."""
+
+
 class TargetGone(NotDelivered):
     """Адреси більше немає: повторювати марно, доки людина не виправить налаштування."""
 

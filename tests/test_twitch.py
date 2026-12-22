@@ -1,12 +1,14 @@
 """Клієнт Twitch: токен, запити по 100 каналів, збої, не схожі на «ніхто не в ефірі»."""
 
+import json
+
 import httpx
 import pytest
 
 from bot.models import Streamer
 from bot.twitch import TwitchAccessDenied, TwitchClient, TwitchError, parse_login
 from tests.factories import OLENKA, TARAS, live
-from tests.fakes import client_for
+from tests.fakes import _stream_json, client_for
 
 
 @pytest.fixture
@@ -170,6 +172,54 @@ async def test_failure_is_not_taken_for_empty_answer(twitch, client, failure):
 
     with pytest.raises(TwitchError):
         await client.get_streams(["101"])
+
+
+@pytest.fixture
+def answer_with(twitch, client):
+    """Twitch відповідає двома стрімами, у першого з яких змінено поля."""
+
+    async def ask(**fields):
+        await client.get_streams(["101"])  # токен уже є
+        data = [{**_stream_json(live(OLENKA)), **fields}, _stream_json(live(TARAS))]
+        body = json.dumps({"data": data}).encode()
+        twitch.broken = lambda request: httpx.Response(200, content=body)
+        return await client.get_streams(["101", "102"])
+
+    return ask
+
+
+@pytest.mark.parametrize("fields", [{"started_at": ""}, {"started_at": None}, {"id": None}])
+async def test_broken_stream_does_not_hide_the_others(answer_with, caplog, fields):
+    assert await answer_with(**fields) == {"102": live(TARAS)}
+    assert "незрозумілий стрім" in caplog.text
+
+
+async def test_broken_stream_alone_in_its_hundred_does_not_hide_the_others(twitch, client):
+    await client.get_streams(["102"])  # токен уже є
+
+    def answer(request):
+        is_first = "102" in request.url.params.get_list("user_id")
+        stream = _stream_json(live(TARAS)) if is_first else {"id": "1", "type": ""}
+        return httpx.Response(200, json={"data": [stream]})
+
+    twitch.broken = answer
+    channels = ["102", *(str(number) for number in range(1000, 1100))]
+
+    assert await client.get_streams(channels) == {"102": live(TARAS)}
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        ({"title": None}, {"title": ""}),
+        ({"game_name": None}, {"game": ""}),
+        ({"thumbnail_url": None}, {"thumbnail_url": ""}),
+        # Половина емодзі: таку назву не записати в базу
+        ({"title": "Стрім \ud83d"}, {"title": "Стрім ?"}),
+    ],
+)
+async def test_odd_text_is_repaired(answer_with, fields, expected):
+    assert await answer_with(**fields) == {"101": live(OLENKA, **expected), "102": live(TARAS)}
 
 
 async def test_unreachable_token_server_is_a_failure(twitch, client):

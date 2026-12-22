@@ -27,6 +27,10 @@ async def set_filter(message: Message, command: CommandObject, db: Database) -> 
     if not command.args:
         await reply(message, texts.filter_state(await db.get_settings()))
         return
+    # Довгий вираз будується секундами, і весь цей час бот стоїть
+    if len(command.args) > texts.MAX_FILTER:
+        await reply(message, texts.FILTER_TOO_LONG)
+        return
     words = parse_words(command.args)
     if not words:
         await reply(message, texts.FILTER_NEEDS_LETTERS)

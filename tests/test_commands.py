@@ -104,6 +104,18 @@ async def test_remove_deletes_streamer(admin, db, command):
     assert await db.list_streamers() == [TARAS]
 
 
+async def test_remove_names_everyone_with_this_nick(admin, db):
+    """Один канал змінив нік, поки не був в ефірі, а його старий нік зайняв інший."""
+    await db.add_streamer(OLENKA)
+    await db.add_streamer(Streamer(user_id="103", login="olenka_ua", name="Нова Оленка"))
+
+    reply = await admin.send("/remove olenka_ua")
+
+    assert "Olenka" in reply
+    assert "Нова Оленка" in reply
+    assert await db.list_streamers() == []
+
+
 async def test_remove_unknown_says_not_in_list(admin, db):
     await db.add_streamer(TARAS)
     reply = await admin.send("/remove olenka_ua")
@@ -272,9 +284,20 @@ async def test_filter_needs_letters_or_digits(admin, db, args):
     assert (await db.get_settings()).filter_words == WORDS
 
 
+async def test_too_long_filter_is_refused(admin, db):
+    """Вираз із тисяч символів будується секундами, і весь цей час бот не відповідає."""
+    await db.set_filter_words(WORDS)
+
+    assert "1000" in await admin.send("/filter " + "а" * 1001)
+    assert (await db.get_settings()).filter_words == WORDS
+
+    assert "Готово" in await admin.send("/filter " + "а" * 1000)
+
+
 async def test_many_words_are_split_into_messages(admin, chats, db):
     words = [f"слово{number}" for number in range(400)]
-    for command in ("/filter " + ",".join(words), "/filter", "/settings"):
+    await db.set_filter_words(words)
+    for command in ("/filter", "/settings"):
         reply = await admin.send(command)
         assert all(f"«{word}»" in reply for word in words)
 

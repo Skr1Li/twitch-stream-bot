@@ -42,14 +42,14 @@ async def test_removing_returns_removed_streamer(db):
     await db.add_streamer(OLENKA)
     await db.add_streamer(TARAS)
 
-    assert await db.remove_streamer("olenka_ua") == OLENKA
+    assert await db.remove_streamer("olenka_ua") == [OLENKA]
     assert await db.list_streamers() == [TARAS]
 
 
 async def test_removing_unknown_streamer_changes_nothing(db):
     await db.add_streamer(TARAS)
 
-    assert await db.remove_streamer("olenka_ua") is None
+    assert await db.remove_streamer("olenka_ua") == []
     assert await db.list_streamers() == [TARAS]
 
 
@@ -60,8 +60,7 @@ async def test_renamed_channel_is_found_by_new_login(db):
     await db.rename_streamer("101", login="olenka_live", name="OlenkaLive")
 
     assert [s.login for s in await db.list_streamers()] == ["olenka_live", "taras"]
-    removed = await db.remove_streamer("olenka_live")
-    assert removed is not None
+    [removed] = await db.remove_streamer("olenka_live")
     assert removed.name == "OlenkaLive"
 
 

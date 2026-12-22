@@ -9,6 +9,7 @@ from aiogram.methods import GetMe
 
 from bot.__main__ import main, setup_logging
 from bot.notify_discord import DiscordNotifier
+from bot.notify_telegram import create_session
 from bot.twitch import TwitchAccessDenied, TwitchClient, TwitchError
 from tests.factories import live
 from tests.fakes import WEBHOOK_URL, client_for
@@ -71,10 +72,14 @@ def polling(monkeypatch):
     async def accept(self):
         return None
 
+    async def delete_webhook(self):
+        started.append("вебхук знято")
+
     async def start_polling(self, *bots, **options):
-        started.append(bots)
+        started.append("команди")
 
     monkeypatch.setattr(Bot, "me", accept)
+    monkeypatch.setattr(Bot, "delete_webhook", delete_webhook)
     monkeypatch.setattr(Dispatcher, "start_polling", start_polling)
     return started
 
@@ -99,7 +104,32 @@ def test_bot_starts_even_if_twitch_is_down(env, monkeypatch, polling):
 
     main()
 
-    assert polling
+    assert "команди" in polling
+
+
+def test_bot_uses_connection_that_gives_up_early(env, monkeypatch, polling):
+    twitch_answers_with(TwitchError("Twitch не відповідає"), monkeypatch)
+    session = create_session()
+    monkeypatch.setattr("bot.__main__.create_session", lambda: session)
+    used = []
+
+    async def me(self):
+        used.append(self.session)
+
+    monkeypatch.setattr(Bot, "me", me)
+
+    main()
+
+    assert used == [session]
+
+
+def test_old_webhook_does_not_block_commands(env, monkeypatch, polling):
+    """Поки в бота є вебхук від іншого сервісу, Telegram не віддає команди."""
+    twitch_answers_with(TwitchError("Twitch не відповідає"), monkeypatch)
+
+    main()
+
+    assert polling == ["вебхук знято", "команди"]
 
 
 async def test_log_does_not_show_webhook_address(discord, caplog):

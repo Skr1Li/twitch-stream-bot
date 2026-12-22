@@ -89,15 +89,16 @@ class Database:
             streamer.name,
         )
 
-    async def remove_streamer(self, login: str) -> Streamer | None:
-        """Прибирає стрімера й повертає його. None, якщо такого не було.
+    async def remove_streamer(self, login: str) -> list[Streamer]:
+        """Прибирає стрімера й повертає його. Порожній список, якщо такого не було.
 
+        Зрідка їх двоє: один змінив нік, поки не був в ефірі, а його старий нік зайняв інший.
         Стріми й надіслані сповіщення лишаються, щоб після повторного додавання не було дубля.
         """
         rows = await self._rows(
             "DELETE FROM streamers WHERE login = ? RETURNING user_id, login, name", login
         )
-        return Streamer(**rows[0]) if rows else None
+        return [Streamer(**row) for row in rows]
 
     async def rename_streamer(self, user_id: str, *, login: str, name: str) -> None:
         await self._change(

@@ -1,5 +1,6 @@
 """Клієнт Twitch Helix API: токен застосунку, пошук каналу, стріми в ефірі."""
 
+import logging
 import re
 import time
 from collections.abc import Callable, Sequence
@@ -10,6 +11,8 @@ from typing import Any
 import httpx
 
 from bot.models import LiveStream, Streamer
+
+_log = logging.getLogger(__name__)
 
 _API_URL = "https://api.twitch.tv/helix"
 _TOKEN_URL = "https://id.twitch.tv/oauth2/token"
@@ -65,11 +68,13 @@ class TwitchClient:
         Якщо не вдалася хоч одна частина запиту, піднімає TwitchError: неповна відповідь
         виглядала б так, ніби решта стрімів завершилася.
         """
-        streams = {}
+        found: list[LiveStream | None] = []
         for part in batched(user_ids, _MAX_CHANNELS):
             params = [("first", str(_MAX_CHANNELS)), *(("user_id", user_id) for user_id in part)]
-            for stream in await self._get("/streams", params, _parse_stream):
-                streams[stream.user_id] = stream
+            found += await self._get("/streams", params, _parse_stream)
+        streams = {stream.user_id: stream for stream in found if stream is not None}
+        if found and not streams:
+            raise TwitchError("Twitch прислав лише незрозумілі стріми")
         return streams
 
     async def get_user(self, login: str) -> Streamer | None:
@@ -131,17 +136,29 @@ class TwitchClient:
             raise TwitchError(f"Twitch не відповідає ({type(error).__name__})") from error
 
 
-def _parse_stream(item: dict[str, Any]) -> LiveStream:
-    return LiveStream(
-        stream_id=item["id"],
-        user_id=item["user_id"],
-        login=item["user_login"],
-        name=item["user_name"],
-        title=item["title"],
-        game=item["game_name"],
-        started_at=datetime.fromisoformat(item["started_at"]),
-        thumbnail_url=item["thumbnail_url"],
-    )
+def _parse_stream(item: dict[str, Any]) -> LiveStream | None:
+    """Стрім або None, якщо його не зрозуміти: через один такий не мають мовчати всі."""
+    try:
+        if not (item["id"] and item["user_id"] and item["user_login"]):
+            raise ValueError("немає ID або ніка")
+        return LiveStream(
+            stream_id=item["id"],
+            user_id=item["user_id"],
+            login=item["user_login"],
+            name=_text(item["user_name"]) or item["user_login"],
+            title=_text(item["title"]),
+            game=_text(item["game_name"]),
+            started_at=datetime.fromisoformat(item["started_at"]),
+            thumbnail_url=_text(item["thumbnail_url"]),
+        )
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        _log.warning("Пропускаю незрозумілий стрім від Twitch: %r", error)
+        return None
+
+
+def _text(value: str | None) -> str:
+    """Текст, який точно можна записати в базу: без null і половинок емодзі."""
+    return (value or "").encode("utf-8", "replace").decode()
 
 
 def _parse_user(item: dict[str, Any]) -> Streamer:

@@ -1,6 +1,9 @@
 """Сповіщення в Telegram: вигляд, екранування й те, як розрізняються збої."""
 
+import asyncio
+
 import pytest
+from aiogram import Bot
 from aiogram.exceptions import (
     ClientDecodeError,
     TelegramBadRequest,
@@ -11,11 +14,16 @@ from aiogram.exceptions import (
     TelegramServerError,
 )
 from aiogram.methods import SendMessage, SendPhoto
-from aiohttp import ClientConnectionError, ClientConnectorError
+from aiohttp import (
+    ClientConnectionError,
+    ClientConnectorError,
+    ConnectionTimeoutError,
+    TCPConnector,
+)
 from aiohttp.client_reqrep import ConnectionKey
 
-from bot.delivery import DeliveryUnknown, NotDelivered
-from bot.notify_telegram import TelegramNotifier
+from bot.delivery import DeliveryUnknown, NoConnection, NotDelivered
+from bot.notify_telegram import TelegramNotifier, create_session
 from tests.conftest import CHANNEL_ID
 from tests.factories import live
 
@@ -123,12 +131,33 @@ def network_error(original):
     return error
 
 
-async def test_no_connection_means_not_delivered(notifier, telegram):
-    key = ConnectionKey("api.telegram.org", 443, True, True, None, None, None)
-    telegram.on(SendPhoto).raises(network_error(ClientConnectorError(key, OSError("немає мережі"))))
+KEY = ConnectionKey("api.telegram.org", 443, True, True, None, None, None)
 
-    with pytest.raises(NotDelivered):
+
+@pytest.mark.parametrize(
+    "original",
+    [ClientConnectorError(KEY, OSError("немає мережі")), ConnectionTimeoutError("не з'єднався")],
+)
+async def test_no_connection_means_not_delivered(notifier, telegram, original):
+    telegram.on(SendPhoto).raises(network_error(original))
+
+    with pytest.raises(NoConnection):
         await notifier.send(live(), PREVIEW)
+
+
+async def test_connection_that_hangs_is_given_up_early(monkeypatch):
+    """Мережа мовчки губить пакети: надсилання не почалося, тож його можна повторити."""
+
+    async def hang(self, *args, **kwargs):
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(TCPConnector, "_create_connection", hang)
+    monkeypatch.setattr("bot.notify_telegram._CONNECT_TIMEOUT", 0.01)
+
+    async with Bot("1:token", session=create_session()) as bot:
+        with pytest.raises(NoConnection):
+            async with asyncio.timeout(5):
+                await TelegramNotifier(bot, CHANNEL_ID).send(live(), PREVIEW)
 
 
 async def test_unreadable_answer_means_unknown(notifier, telegram):

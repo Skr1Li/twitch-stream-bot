@@ -15,7 +15,7 @@ from bot.db import DatabaseUnavailable, open_database
 from bot.handlers import create_dispatcher
 from bot.models import Target
 from bot.notify_discord import DiscordNotifier
-from bot.notify_telegram import TelegramNotifier
+from bot.notify_telegram import TelegramNotifier, create_session
 from bot.poller import Poller
 from bot.twitch import TwitchAccessDenied, TwitchClient, TwitchError
 
@@ -53,7 +53,7 @@ def setup_logging() -> None:
 
 async def _run(config: Config) -> None:
     async with (
-        Bot(config.telegram_token) as bot,
+        Bot(config.telegram_token, session=create_session()) as bot,
         open_database(config.database_path) as db,
         httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as http,
     ):
@@ -69,6 +69,8 @@ async def _run(config: Config) -> None:
             },
         )
         await _check_tokens(bot, twitch)
+        # Поки в бота є вебхук від іншого сервісу, Telegram не віддає команди
+        await bot.delete_webhook()
 
         stop = asyncio.Event()
         async with asyncio.TaskGroup() as tasks:
