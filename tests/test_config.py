@@ -80,6 +80,8 @@ def test_all_problems_are_named_at_once():
         ("TELEGRAM_CHANNEL_ID", "@my_channel", "channel_id", "@my_channel"),
         ("TELEGRAM_CHANNEL_ID", ' "-1001234567890" ', "channel_id", -1001234567890),
         ("ADMIN_IDS", "111", "admin_ids", {111}),
+        # README.md радить нуль, поки людина не знає свого ID
+        ("ADMIN_IDS", "0", "admin_ids", {0}),
         ("ADMIN_IDS", "111, 222 ,333,", "admin_ids", {111, 222, 333}),
         ("TWITCH_CLIENT_ID", "'twitchclientid'", "twitch_client_id", "twitchclientid"),
         (

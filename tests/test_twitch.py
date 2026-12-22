@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from bot.models import Streamer
-from bot.twitch import TwitchClient, TwitchError, parse_login
+from bot.twitch import TwitchAccessDenied, TwitchClient, TwitchError, parse_login
 from tests.factories import OLENKA, TARAS, live
 from tests.fakes import client_for
 
@@ -106,8 +106,17 @@ async def test_token_revoked_early_is_replaced(twitch, client):
 async def test_wrong_secret_is_explained(twitch):
     async with client_for(twitch) as http:
         client = TwitchClient(http, "client-id", "не той секрет")
-        with pytest.raises(TwitchError, match="TWITCH_CLIENT_SECRET"):
-            await client.get_streams(["101"])
+        with pytest.raises(TwitchAccessDenied, match="TWITCH_CLIENT_SECRET"):
+            await client.renew_token()
+
+
+@pytest.mark.parametrize("status", [429, 500, 503])
+async def test_token_server_failure_is_not_blamed_on_secret(twitch, client, status):
+    twitch.broken = lambda request: httpx.Response(status)
+
+    with pytest.raises(TwitchError) as error:
+        await client.renew_token()
+    assert not isinstance(error.value, TwitchAccessDenied)
 
 
 async def test_secret_is_not_in_address(twitch, client):

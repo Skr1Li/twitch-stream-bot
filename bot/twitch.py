@@ -30,6 +30,10 @@ class TwitchError(Exception):
     """Twitch не відповів, відповів помилкою або чимось незрозумілим."""
 
 
+class TwitchAccessDenied(TwitchError):
+    """Twitch не приймає Client ID або Secret: без правильних значень бот не працюватиме."""
+
+
 def parse_login(text: str) -> str | None:
     """Дістає нік з «нік», «@нік» або посилання на канал. None, якщо це щось інше."""
     text = text.strip().lower()
@@ -90,7 +94,7 @@ class TwitchClient:
 
     async def _request(self, path: str, params: Sequence[tuple[str, str]]) -> httpx.Response:
         if self._token is None or self._clock() >= self._token_expires_at:
-            await self._renew_token()
+            await self.renew_token()
         return await self._send(
             "GET",
             _API_URL + path,
@@ -98,7 +102,7 @@ class TwitchClient:
             headers={"Authorization": f"Bearer {self._token}", "Client-Id": self._client_id},
         )
 
-    async def _renew_token(self) -> None:
+    async def renew_token(self) -> None:
         response = await self._send(
             "POST",
             _TOKEN_URL,
@@ -109,7 +113,7 @@ class TwitchClient:
             },
         )
         if response.status_code in (400, 401, 403):
-            raise TwitchError("Twitch не прийняв TWITCH_CLIENT_ID або TWITCH_CLIENT_SECRET")
+            raise TwitchAccessDenied("Twitch не прийняв TWITCH_CLIENT_ID або TWITCH_CLIENT_SECRET")
         if response.status_code != 200:
             raise TwitchError(f"Twitch не видав токен: відповідь {response.status_code}")
         try:

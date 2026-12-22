@@ -3,12 +3,13 @@
 import logging
 
 import pytest
-from aiogram import Bot
+from aiogram import Bot, Dispatcher
 from aiogram.exceptions import TelegramNetworkError, TelegramUnauthorizedError
 from aiogram.methods import GetMe
 
 from bot.__main__ import main, setup_logging
 from bot.notify_discord import DiscordNotifier
+from bot.twitch import TwitchAccessDenied, TwitchClient, TwitchError
 from tests.factories import live
 from tests.fakes import WEBHOOK_URL, client_for
 from tests.test_config import VALID
@@ -60,6 +61,45 @@ def test_telegram_refusal_is_explained(env, monkeypatch, error, explanation):
 
     with pytest.raises(SystemExit, match=explanation):
         main()
+
+
+@pytest.fixture
+def polling(monkeypatch):
+    """Telegram приймає токен. Список показує, чи дійшло до роботи з командами."""
+    started = []
+
+    async def accept(self):
+        return None
+
+    async def start_polling(self, *bots, **options):
+        started.append(bots)
+
+    monkeypatch.setattr(Bot, "me", accept)
+    monkeypatch.setattr(Dispatcher, "start_polling", start_polling)
+    return started
+
+
+def twitch_answers_with(error, monkeypatch):
+    async def fail(self):
+        raise error
+
+    monkeypatch.setattr(TwitchClient, "renew_token", fail)
+
+
+def test_wrong_twitch_secret_is_explained(env, monkeypatch, polling):
+    twitch_answers_with(TwitchAccessDenied("перевірте TWITCH_CLIENT_SECRET"), monkeypatch)
+
+    with pytest.raises(SystemExit, match="TWITCH_CLIENT_SECRET"):
+        main()
+    assert not polling
+
+
+def test_bot_starts_even_if_twitch_is_down(env, monkeypatch, polling):
+    twitch_answers_with(TwitchError("Twitch не відповідає"), monkeypatch)
+
+    main()
+
+    assert polling
 
 
 async def test_log_does_not_show_webhook_address(discord, caplog):
