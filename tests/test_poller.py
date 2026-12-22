@@ -137,6 +137,20 @@ async def test_streamer_added_again_is_not_announced_again(twitch, db, poller, i
     assert in_telegram() == ["Olenka"]
 
 
+async def test_stream_that_was_already_running_is_announced(
+    twitch, db, make_poller, in_telegram, in_discord
+):
+    """Стрімера додали, коли він уже п'ять годин в ефірі."""
+    twitch.live = [live(OLENKA, title=WITH, started_at=NOW - minutes(300))]
+    poller = make_poller(db)
+    await poller.check(NOW)
+    assert in_telegram() == []
+
+    await db.add_streamer(OLENKA)
+    await poller.check(NOW + minutes(1))
+    assert (in_telegram(), in_discord()) == (["Olenka"], ["Olenka"])
+
+
 # «Кориця» й налаштування
 
 
@@ -325,7 +339,7 @@ async def test_flood_limit_pauses_only_that_target(
     assert in_telegram() == ["Olenka", "Taras"]
 
 
-async def test_deleted_webhook_is_left_alone(twitch, discord, poller, in_telegram):
+async def test_deleted_webhook_is_left_alone(twitch, discord, poller, in_telegram, caplog):
     twitch.live = [live(OLENKA, title=WITH), live(TARAS, title=WITH)]
     discord.broken = lambda request: httpx.Response(404, json={"message": "Unknown Webhook"})
 
@@ -334,6 +348,8 @@ async def test_deleted_webhook_is_left_alone(twitch, discord, poller, in_telegra
 
     assert len(discord.requests) == 1
     assert in_telegram() == ["Olenka", "Taras"]
+    [error] = [record for record in caplog.records if record.levelname == "ERROR"]
+    assert "вебхук Discord видалено" in error.getMessage()
 
 
 # Прев'ю

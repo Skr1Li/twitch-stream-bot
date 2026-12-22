@@ -103,6 +103,7 @@ class TwitchClient:
         )
 
     async def renew_token(self) -> None:
+        """Бере новий токен застосунку. Перед запитами це відбувається само."""
         response = await self._send(
             "POST",
             _TOKEN_URL,

@@ -103,7 +103,7 @@ def check(title: str, *, passes: bool, filter_enabled: bool) -> str:
     result = "✅ Назва пройде фільтр" if passes else "❌ Назва не пройде фільтр"
     text = f"{_quote(title)}\n{result}"
     if not filter_enabled:
-        text += "\n\nФільтр зараз вимкнено, тому в Discord ідуть сповіщення про всі стріми."
+        text += "\n\nЗараз фільтр вимкнено, тому на назви бот не зважає."
     return text
 
 
