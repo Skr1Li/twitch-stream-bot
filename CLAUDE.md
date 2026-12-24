@@ -1,85 +1,84 @@
 # CLAUDE.md
 
-**Перед роботою прочитай [SPEC.md](SPEC.md) і [PROGRESS.md](PROGRESS.md). Після роботи онови PROGRESS.md.**
+**Before you start, read [SPEC.md](SPEC.md) and [PROGRESS.md](PROGRESS.md). When you finish, update PROGRESS.md.**
 
-## Проєкт
+## Project
 
-Бот стежить за стрімерами на Twitch і сповіщає про їхні стріми Telegram-канал і Discord. Керують ним командами в Telegram.
+The bot watches Twitch streamers and posts about their streams to a Telegram channel and to Discord. It is controlled with commands in Telegram.
 
-## Документи
+## Documents
 
-| Файл | Що в ньому | Коли змінювати |
+| File | What is in it | When to change it |
 |---|---|---|
-| `SPEC.md` | що має робити бот | лише коли змінюються самі вимоги; спершу погодь із власником |
-| `CLAUDE.md` | як працювати з репозиторієм, до 100 рядків | коли змінюються модулі, команди або правила |
-| `PROGRESS.md` | стан, план, рішення з причинами, проблеми | після кожного етапу, щоб нова сесія могла продовжити звідси |
-| `README.md` | що вміє бот, як він працює, команди, розгортання | коли змінюється поведінка, команди або запуск |
+| `SPEC.md` | what the bot must do | only when the requirements change; agree with the owner first |
+| `CLAUDE.md` | how to work with the repository, up to 100 lines | when modules, commands or rules change |
+| `PROGRESS.md` | state, plan, decisions with reasons, problems | after every stage, so that a new session can go on from there |
+| `README.md` | what the bot can do, installation, setup, maintenance | when the behavior, commands or launch change |
 
-Усі файли українською. Не дублюй інформацію між ними, став посилання. Виняток: README.md коротко переказує SPEC.md для тих, хто ставить бота. Якщо вони розійшлися, правильний SPEC.md.
+All of them are in English. Don't repeat information between them, link to it. The exception: README.md briefly retells SPEC.md for people who install the bot. If they differ, SPEC.md is right.
 
-## Модулі
+## Modules
 
-Це цільова структура. Що вже написано, видно з PROGRESS.md.
-
-| Модуль | Призначення |
+| Module | Purpose |
 |---|---|
-| `bot/__main__.py` | запуск: налаштування, база, цикл перевірки й Telegram-бот разом |
-| `bot/config.py` | читає й перевіряє `.env` |
-| `bot/models.py` | спільні типи: стрімер, стрім, налаштування |
-| `bot/title_filter.py` | чи є в назві стріму слово фільтра, у будь-якій формі |
-| `bot/db.py` | схема SQLite і всі запити до бази |
-| `bot/twitch.py` | клієнт Helix: токен, `/users`, `/streams` |
-| `bot/tracker.py` | вирішує, який стрім новий, а який той самий, і що куди надіслати |
-| `bot/poller.py` | цикл перевірки |
-| `bot/preview.py` | завантажує прев'ю |
-| `bot/notify_telegram.py`, `bot/notify_discord.py` | надсилають сповіщення |
-| `bot/delivery.py` | чим може закінчитися надсилання: дійшло, не дійшло, невідомо |
-| `bot/access.py` | визначає роль за Telegram ID |
-| `bot/handlers/` | команди й кнопки; таблиця, кому що дозволено, у `__init__.py` |
-| `bot/texts.py` | усі тексти бота |
-| `tests/` | тести |
+| `bot/__main__.py` | launch: settings, database, the check loop and the Telegram bot together |
+| `bot/config.py` | reads and checks `.env` |
+| `bot/models.py` | shared types: streamer, stream, settings |
+| `bot/title_filter.py` | whether a stream title has the filter word in any form |
+| `bot/db.py` | SQLite schema and all database queries |
+| `bot/twitch.py` | Helix client: token, `/users`, `/streams` |
+| `bot/tracker.py` | decides which stream is new and which is the same, and what to send where |
+| `bot/poller.py` | the check loop |
+| `bot/preview.py` | downloads the preview |
+| `bot/notify_telegram.py` | posts to the Telegram channel |
+| `bot/notify_discord.py` | posts to Discord as a bot or through a webhook |
+| `bot/delivery.py` | how sending can end: delivered, not delivered, unknown |
+| `bot/access.py` | finds the role by Telegram ID |
+| `bot/handlers/` | commands and buttons; the table of who may do what is in `__init__.py` |
+| `bot/texts.py` | all texts of the bot |
+| `tests/` | tests |
 
-## Команди
+## Commands
 
-| Команда | Що робить |
+| Command | What it does |
 |---|---|
-| `uv sync` | установлює залежності |
-| `uv run --env-file .env python -m bot` | запускає бота, потрібен заповнений `.env` |
-| `uv run pytest` | проганяє тести |
-| `uv run ruff check .` | лінтер |
-| `uv run ruff format .` | форматування |
+| `uv sync` | installs the dependencies |
+| `uv run --env-file .env python -m bot` | starts the bot, needs a filled-in `.env` |
+| `uv run pytest` | runs the tests |
+| `uv run ruff check .` | linter |
+| `uv run ruff format .` | formatting |
 
-Запуск через Docker описано в README.md.
+README.md describes how to start the bot with Docker.
 
-## Порядок роботи
+## Workflow
 
-1. Працюй етапами з PROGRESS.md, не перескакуй.
-2. Спершу тест, який падає, потім код.
-3. Наприкінці етапу: тести й лінтер проходять, PROGRESS.md оновлено, зроблено окремий коміт.
+1. Work in the stages from PROGRESS.md, don't jump ahead.
+2. First a failing test, then the code.
+3. At the end of a stage: the tests and the linter pass, PROGRESS.md is updated, there is a separate commit.
 
-## Правила коду
+## Code rules
 
-- Типи в усіх функціях. Імена англійською, коментарі й тексти бота українською.
-- `tracker.py` і `title_filter.py` не звертаються до мережі. Мережа лише в `twitch.py`, `preview.py`, `notify_*.py` і `handlers/`.
-- Час зберігай в UTC. Поточний час передавай у функцію параметром, щоб тести не чекали.
-- Усе, що прийшло з Twitch або від людини, екрануй перед вставкою в HTML.
-- Права перевіряй лише через `access.py`, однаково для команд і кнопок.
-- Логер `httpx` тримай на рівні WARNING: на INFO він друкує повні адреси, а в адресі вебхука є секрет.
+- Types in all functions. Names are in English, comments and the bot's texts are in Ukrainian.
+- `tracker.py` and `title_filter.py` don't use the network. Only `twitch.py`, `preview.py`, `notify_*.py` and `handlers/` do.
+- Store time in UTC. Pass the current time to a function as a parameter so that tests don't wait.
+- Escape everything that comes from Twitch or from a person before putting it into HTML.
+- Check rights only through `access.py`, in the same way for commands and buttons.
+- Keep the `httpx` logger at WARNING: at INFO it prints full addresses, and the webhook address contains a secret.
 
-## Тести
+## Tests
 
-- Без мережі: HTTP підміняй через `httpx.MockTransport`, Telegram-бота фальшивим об'єктом. Спільна фікстура блокує сокети.
-- Кожна виправлена помилка отримує свій тест.
+- No network: replace HTTP with `httpx.MockTransport` and the Telegram bot with a fake object. A shared fixture blocks sockets.
+- Every fixed bug gets its own test.
 
-## Коміти
+## Commits
 
-- Один етап, один коміт. Дрібні виправлення між етапами окремо.
-- Перший рядок: тип і суть українською, до 72 символів, наприклад `feat: фільтр за словом`. Типи: `feat`, `fix`, `test`, `docs`, `chore`.
-- Перед комітом переглянь `git diff --cached`: там не має бути секретів.
+- One stage, one commit. Small fixes between stages go separately.
+- The first line is a type and a summary in Ukrainian, up to 72 characters, for example `feat: фільтр за словом`. Types: `feat`, `fix`, `test`, `docs`, `chore`.
+- Look through `git diff --cached` before a commit: there must be no secrets.
 
-## Заборони
+## Don'ts
 
-- Не коміть секрети: `.env`, токени, адресу вебхука, файл бази.
-- Не запускай дві копії бота з одним токеном. Telegram віддає команди лише одній, а сповіщення надсилатимуть обидві. Для розробки потрібні окремий токен і тестовий канал.
-- Не змінюй SPEC.md без згоди власника.
-- Не збирай і не запускай контейнери, не глянувши `docker context show`: контекст може вести на віддалений сервер.
+- The repository is public. Don't commit secrets (`.env`, tokens, the webhook address, the database file) or private details such as server names and paths on your computer.
+- Don't run two copies of the bot with one token. Telegram gives commands to only one of them, and both would send notifications. Development needs a separate token and a test channel.
+- Don't change SPEC.md without the owner's consent.
+- Don't build or start containers without looking at `docker context show`: the context may point to a remote server.

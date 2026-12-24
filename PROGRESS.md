@@ -1,111 +1,115 @@
 # PROGRESS
 
-Оновлено 2026-12-23. Вимоги дивись у [SPEC.md](SPEC.md), правила роботи з репозиторієм у [CLAUDE.md](CLAUDE.md).
+Updated 2026-12-24. The requirements are in [SPEC.md](SPEC.md), the rules for working with the repository are in [CLAUDE.md](CLAUDE.md).
 
-## Зараз
+## Now
 
-Код готовий, усі етапи пройдено. Лишилося два кроки, і обидва залежать від власника:
+The code is ready, all stages are done. Two steps are left:
 
-1. Зібрати образ Docker і перевірити контейнер (питання 1). Це єдиний пункт SPEC.md, який не виконано: 9.3.
-2. Заповнити `.env` за README.md і пройти список «Не перевірено на справжніх токенах».
+1. Build the Docker image and check the container. This is the only item of SPEC.md that isn't done: 9.3. On 2026-12-23 the owner decided not to do it yet.
+2. Fill in `.env` by following README.md and go through "Not checked with real tokens".
 
-## Етапи
+## Stages
 
-| № | Етап | Що з'явиться | Чим перевіряю | Стан |
+| No. | Stage | What it adds | How it is checked | State |
 |---|---|---|---|---|
-| 0 | Документи | SPEC.md, CLAUDE.md, PROGRESS.md | згода власника | готово |
-| 1 | Фільтр | каркас проєкту, `.gitignore`, `.env.example`, фільтр назв | усі назви з розділу 5 SPEC.md | готово |
-| 2 | База даних | стрімери, стріми, надіслані сповіщення, модератори, налаштування | тести на тимчасовій базі, зокрема після перезапуску | готово |
-| 3 | Twitch | токен, пошук каналу, запит стрімів, рішення «новий чи той самий» | підставні відповіді: обрив, 10 хвилин, збій Twitch, понад 100 стрімерів | готово |
-| 4 | Сповіщення | прев'ю, Telegram, Discord, перевірка раз на 60 секунд | без дублів, слово фільтра посеред стріму, помилки надсилання, пінги | готово |
-| 5 | Команди | усі команди, ролі, кнопки налаштувань | права адміна, модератора й решти | готово |
-| 6 | Docker | Dockerfile, README.md | збірка образу, старт контейнера, база після його перестворення | файли готові, збірку не перевірено |
-| 7 | Звірка | звіт по пунктах SPEC.md | повний прогін тестів і лінтера | готово, крім 9.3 |
-| 8 | Своє слово фільтра | команда `/filter`; поки слова немає, у Discord ідуть усі стріми | відмінки й транслітерація різних слів, команди, процес | готово |
-| 9 | Документація | README.md: як працює бот, команди, фільтр, розгортання й обслуговування | команди з README.md на чистій копії з GitHub, вигляд сторінки | готово, команди Docker не перевірено |
-| 10 | Стійкість до збоїв | зіпсований стрім, завислий Telegram чи Discord, спільний нік, старий вебхук, задовгий `/filter` | кожен збій спершу відтворено, потім тест і виправлення | готово |
+| 0 | Documents | SPEC.md, CLAUDE.md, PROGRESS.md | the owner's consent | done |
+| 1 | Filter | project skeleton, `.gitignore`, `.env.example`, title filter | all titles from section 5 of SPEC.md | done |
+| 2 | Database | streamers, streams, sent notifications, moderators, settings | tests on a temporary database, including a restart | done |
+| 3 | Twitch | token, channel search, stream requests, the "new or the same" decision | fake answers: a drop, 10 minutes, a Twitch failure, over 100 streamers | done |
+| 4 | Notifications | preview, Telegram, Discord, a check every 60 seconds | no duplicates, the filter word during a stream, sending errors, pings | done |
+| 5 | Commands | all commands, roles, settings buttons | rights of an admin, a moderator and others | done |
+| 6 | Docker | Dockerfile, README.md | building the image, starting the container, the database after recreating it | files are ready, the build isn't checked |
+| 7 | Review | a report on every item of SPEC.md | a full run of the tests and the linter | done, except 9.3 |
+| 8 | Custom filter word | the `/filter` command; while there is no word, Discord gets all streams | cases and transliteration of different words, commands, process | done |
+| 9 | Documentation | README.md: how the bot works, commands, filter, deployment and maintenance | the commands from README.md on a clean copy from GitHub, how the page looks | done, Docker commands aren't checked |
+| 10 | Resilience | a broken stream, a hung Telegram or Discord, a shared nickname, an old webhook, a too long `/filter` | each failure was reproduced first, then came a test and a fix | done |
+| 11 | Discord bot | `DISCORD_BOT_TOKEN` and `DISCORD_CHANNEL_ID` as an alternative to the webhook, a button in the message | the same tests for the bot and the webhook, process, a made-up token in the real Discord | done |
+| 12 | Publication | all documents in English, the MIT license, instructions for strangers | the steps against the official documentation of Twitch, Telegram, Discord and Docker; every version of every file searched for secrets | done |
 
-## Відкриті питання
+## Decisions
 
-1. Чи можна зібрати образ і запустити тестовий контейнер на віддаленому сервері (див. «Відомі проблеми»)? Поки згоди немає, сервер не чіпати. Замість цього бота запущено без Docker з тими самими файлами й залежностями, що підуть в образ, і він працює.
-
-## Рішення
-
-| Рішення | Причина |
+| Decision | Reason |
 |---|---|
-| Прев'ю бот завантажує сам і не переходить за редиректом | Коли прев'ю немає, Twitch переадресовує на сіру заглушку зі статусом 200. За самим посиланням Telegram показав би заглушку замість тексту. Перевірено запитом до CDN 2026-12-22 |
-| Прев'ю прикріплюється файлом і в Telegram, і в Discord | Після кінця стріму за тим самим посиланням лежить заглушка, і старе сповіщення могло б її показати |
-| Бот не чекає, поки з'явиться прев'ю | 2026-12-22 воно було в 58 із 59 нещодавно початих стрімів, зокрема в усіх 28, яким було менше хвилини |
-| 10 хвилин рахуються від першої вдалої перевірки без стріму до `started_at` нового. Якщо такої перевірки не було, то від останньої, де він ще йшов | Документація Twitch не каже, чи змінюється `stream_id` після обриву, тому враховано обидва випадки |
-| Запис про сповіщення з'являється в базі до надсилання, а після чіткої відмови знімається | Так немає дублів, навіть якщо бот раптово вимкнули під час надсилання |
-| Обрив посеред надсилання, 504 від Discord і нечитабельна відповідь замість Telegram означають «невідомо, чи дійшло», решта помилок «не дійшло» | Перші не повторюються, щоб не було дубля, другі повторюються щохвилини (SPEC.md, 7.5 і 7.6) |
-| Якщо сервіс просить зачекати, пауза лише для нього і до найближчої перевірки після вказаного часу | Другий сервіс не має чекати через перший |
-| Якщо сервіс не відповідає, до кінця перевірки бот туди більше не надсилає | Інакше за один збій загубилися б сповіщення про всі нові стріми, а інше місце чекало б до хвилини на кожен |
-| На з'єднання з Telegram є окремий ліміт 15 секунд. Для цього замінено внутрішнє поле `_connector_type` в aiogram | aiogram обмежує лише весь запит, і не видно, чи він почався. Якщо оновлення aiogram прибере це поле, впаде тест |
-| Стрім із незрозумілими даними бот пропускає, а перевірку скасовує, лише коли незрозумілі всі | Один такий стрім зупиняв сповіщення про всіх |
-| `/filter` приймає до 1000 символів | Вираз із 4000 символів будується 9 секунд, і весь цей час бот стоїть. Власник погодив межу 2026-12-23 (SPEC.md, 7.16) |
-| Фільтр читає латиницю й цифри двома способами, за виглядом і за звучанням | Латинська p серед кирилиці, як у «сеpвер», означає «р», а в Polunytsia «п», тому одного способу мало |
-| Зі слова фільтра складаються його форми за правилами, без словника. Довільне закінчення не підходить | Слово задає адмін, тому винятків наперед не названо. З довільним закінченням слово «форма» пропускало б «формат», а «полуниця» пропускала б «полуничний». Бібліотек для відмінювання немає в погодженому стеку |
-| Слова, злиті малими літерами, фільтр не розділяє. Винятки: «РП» у кінці й «на» у хештегу | Інакше «країна» була б в «Україна» |
-| Слово латиницею шукається в латинських назвах без відмінків | Rusty Lake це не Rust |
-| `/filter` зі словом одразу вмикає фільтр, а кнопка в `/settings` без слова його не вмикає | Інакше адмін задав би слово, і нічого не змінилося б, або побачив би ввімкнений фільтр, який нічого не відбирає |
-| Кожна зміна в базі це один SQL-запит з автоматичною фіксацією | Цикл перевірки й команди працюють з одним з'єднанням. Без транзакцій на кілька запитів вони не можуть зафіксувати чужі незавершені зміни |
-| `/list` питає Twitch напряму, а не читає базу | Щойно доданий стрімер одразу видно в ефірі, а коли Twitch не відповідає, бот так і каже, замість показувати старі дані |
-| Хто яку команду може виконати, записано в одній таблиці в `bot/handlers/__init__.py`. Якщо роль забули вказати, команда доступна лише адміну | Помилка в новій команді не відкриє її всім |
-| Кнопка в `/settings` несе нове значення, а не «перемкни» | Подвійне натискання або стара копія повідомлення не поверне налаштування назад |
-| Бот читає змінні оточення, а сам файл `.env` підставляє `uv` або Docker | Не потрібна ще одна залежність, і локально та в Docker усе працює однаково |
-| Залежності веде `uv` з lock-файлом, лінтер `ruff`, тести `pytest` | `uv` уже встановлено на машині власника, а lock-файл дає ті самі версії в Docker |
-| Неправильний токен Telegram або секрет Twitch зупиняє запуск, а видалений вебхук чи недоступний канал ні | Без перших двох бот не працює взагалі, а без вебхука чи каналу працює інша половина |
-| Коли бота зупиняють, він закінчує почату перевірку | Інакше сповіщення, яке саме надсилалося, могло б загубитися |
-| В образ потрапляє лише назване в `.dockerignore` | Збірка може йти на віддалений сервер, і `.env` не має туди потрапити |
-| Запуск через `docker build` і `docker run`, без compose | Контейнер один, а `docker compose` на машині власника не встановлено |
+| The bot downloads the preview itself and doesn't follow redirects | When there is no preview, Twitch redirects to a grey placeholder with status 200. Given only a link, Telegram would show the placeholder instead of a text message. Checked with a request to the CDN on 2026-12-22 |
+| The preview is attached as a file both in Telegram and in Discord | After the stream ends, the same link leads to a placeholder, and an old notification could show it |
+| The bot doesn't wait for the preview to appear | On 2026-12-22, 58 of 59 recently started streams had one, including all 28 that were less than a minute old |
+| The 10 minutes are counted from the first successful check without the stream to the `started_at` of the new one. If there was no such check, then from the last check where the stream was still on | Twitch documentation doesn't say if `stream_id` changes after a drop, so both cases are covered |
+| The record of a notification appears in the database before sending, and is removed after a clear refusal | This way there are no duplicates even if the bot is killed while sending |
+| A connection broken while sending, a 504 from Discord and an unreadable answer instead of Telegram mean "unknown if delivered", other errors mean "not delivered" | The first ones aren't repeated to avoid a duplicate, the others are repeated every minute (SPEC.md, 7.5 and 7.6) |
+| If a service asks to wait, only this service is paused, until the first check after that time | The other service shouldn't wait because of the first one |
+| If a service doesn't answer, the bot doesn't send there again until the end of the check | Otherwise one failure would lose the notifications about all new streams, and the other service would wait up to a minute for each of them |
+| Connecting to Telegram has its own limit of 15 seconds. For this, the internal field `_connector_type` of aiogram is replaced | aiogram limits only the whole request, so it isn't clear if it has started. If an aiogram update removes this field, a test fails |
+| The bot skips a stream with unclear data, and cancels the check only when all of them are unclear | One such stream used to stop the notifications about everyone |
+| In Discord, the bot sends ordinary HTTP requests and keeps no connection | That's enough for notifications, and commands stay in Telegram. The price: the bot looks offline in the member list |
+| `.env` has either a Discord bot or a webhook, never both | Two messages about one stream would be a duplicate, and choosing one silently would confuse people |
+| After a 403 the Discord bot tries again every minute, after a 401 and a 404 it doesn't until a restart | Rights can be given in Discord while the bot is running. The token and the channel ID can only be changed in `.env` |
+| The `User-Agent` for Discord names httpx | Discord requires the form `DiscordBot (address, version)` of the client library and may block other requests |
+| `/filter` accepts up to 1000 characters | An expression built from 4000 characters takes 9 seconds, and the bot is stuck all this time. The owner agreed to the limit on 2026-12-23 (SPEC.md, 7.16) |
+| The filter reads Latin letters and digits in two ways, by their look and by their sound | The Latin p among Cyrillic letters, as in "сеpвер", means "р", but in Polunytsia it means "п", so one way isn't enough |
+| The forms of the filter word are built by rules, without a dictionary. Any ending at all won't do | An admin sets the word, so exceptions can't be listed in advance. With any ending allowed, the word "форма" would let "формат" through, and "полуниця" would let "полуничний" through. The agreed stack has no library for word forms |
+| The filter doesn't split words written together in lower case. The exceptions are "РП" at the end and "на" in a hashtag | Otherwise "країна" would be found in "Україна" |
+| A word in Latin letters is searched for in Latin titles without word forms | Rusty Lake is not Rust |
+| `/filter` with a word turns the filter on at once, and the button in `/settings` doesn't turn it on without a word | Otherwise an admin would set a word and nothing would change, or would see a filter that is on but doesn't filter anything |
+| Every change in the database is one SQL query with automatic commit | The check loop and the commands use one connection. Without transactions of several queries they can't commit each other's unfinished changes |
+| `/list` asks Twitch directly and doesn't read the database | A streamer who was just added is shown as live at once, and when Twitch doesn't answer, the bot says so instead of showing old data |
+| Who can use which command is written in one table in `bot/handlers/__init__.py`. If the role is forgotten, only an admin can use the command | A mistake in a new command won't open it to everyone |
+| A button in `/settings` carries the new value, not "switch" | Pressing twice or using an old copy of the message doesn't turn the setting back |
+| The bot reads environment variables, and `uv` or Docker loads the `.env` file | One dependency less, and everything works the same way locally and in Docker |
+| `uv` with a lock file manages the dependencies, `ruff` is the linter, `pytest` runs the tests | The lock file gives the same versions in Docker |
+| A wrong Telegram token or Twitch secret stops the launch, but a wrong Discord token, a deleted webhook or an unavailable channel doesn't | Without the first two the bot doesn't work at all, without the others half of it still works |
+| When the bot is being stopped, it finishes the current check | Otherwise a notification that is being sent could be lost |
+| Only what `.dockerignore` names gets into the image | An image can be built on a remote server, and `.env` must not get there |
+| The bot starts with `docker build` and `docker run`, without compose | There is only one container |
 
-## Відомі проблеми
+## Known problems
 
-- На цій машині немає локального Docker: активний контекст веде на віддалений сервер. `buildx` теж не встановлено, тому `docker build` піде через старий збирач. Dockerfile не використовує нічого, що потребує `buildx`, але самої збірки ще не було.
-- Фільтр не знає слів, які змінюються не за правилами (друг і друзями, серце і сердечко), і назв, які читаються не так, як пишуться (Minecraft і майнкрафт). Такі форми адмін додає через кому, а перевіряє командою `/check`.
-- Мітка часу в URL прев'ю не обходить кеш самого Twitch: кадр може бути до 5 хвилин давнини. Перевірено 2026-12-22.
+- The Docker image has never been built. Without Docker, these parts were checked on 2026-12-24: both base images exist for Intel/AMD and ARM, all dependencies have ready-made Linux packages for both, and the dependency step from the Dockerfile works with exactly the files that go into the image.
+- The filter doesn't know words that change irregularly (друг and друзями, серце and сердечко) and names that sound different from how they are written (Minecraft and майнкрафт). An admin adds such forms with commas and checks them with `/check`.
+- The timestamp in the preview URL doesn't get around Twitch's own cache: a picture can be up to 5 minutes old. Checked on 2026-12-22.
+- The docs are in English, but the bot's messages, its log and the comments in the code are in Ukrainian (SPEC.md, 6.4).
 
-## Звірка зі SPEC.md
+## Check against SPEC.md
 
-Звірено 2026-12-23. 802 тести проходять на Python 3.13, лінтер чистий. На 3.12 тести востаннє запускали перед етапом 8, бо цієї версії на машині вже немає. Файли в таблиці лежать у `tests/`.
+Checked on 2026-12-24. 842 tests pass on Python 3.13, the linter is clean. The tests were last run on 3.12 before stage 8. The files in the table are in `tests/`.
 
-«Процес» означає, що бота запущено цілком, а Twitch, Telegram і Discord підмінено серверами на localhost: команди, сповіщення, перезапуск, зупинка посеред надсилання, раптове вимкнення, неправильні токени. Скрипт був тимчасовий, у репозиторії його немає.
+"Process" means that the whole bot was started, with servers on localhost in place of Twitch, Telegram and Discord: commands, notifications, a restart, a stop while sending, a sudden shutdown, wrong tokens, a wrong `.env`. The scripts were temporary and aren't in the repository.
 
-| Пункти | Чим перевірено | Стан |
+| Items | What checks them | State |
 |---|---|---|
-| 2.1 | тести на 3.13 (до етапу 8 і на 3.12), версії в `uv.lock` | готово, крім збірки Docker |
-| 2.2 | процес | готово |
-| 2.3 | `test_config.py`, `git check-ignore` | готово |
-| 2.4 | `test_config.py`, `test_main.py`, процес | готово |
-| 2.5 | `test_poller.py`, `test_main.py`, журнал процесу | готово |
-| 3.1, 3.2 | `test_twitch.py`, `test_poller.py` | готово |
-| 3.3 | `test_twitch.py`, `test_poller.py`, процес | готово |
-| 3.4, 3.5 | `test_poller.py`, `test_db.py`, процес | готово |
-| 3.6 | `test_tracker.py`, `test_poller.py` | готово |
-| 4.1, 4.2, 4.5 | `test_notify_telegram.py`, `test_commands.py`, процес | готово |
-| 4.3, 4.6 | `test_notify_discord.py`, процес | готово |
-| 4.4 | `test_preview.py`, справжній CDN Twitch | готово |
-| 5.1, 5.3, 5.5 | `test_poller.py`, `test_tracker.py`, `test_db.py`, `test_commands.py`, процес | готово |
-| 5.2, 5.4 | `test_title_filter.py`, кожен приклад зі SPEC.md | готово |
-| 6.1–6.4 | `test_roles.py`, `test_commands.py`, процес | готово |
-| 7.1–7.3, 7.5–7.8, 7.10 | `test_poller.py` | готово |
-| 7.4 | `test_tracker.py`, `test_commands.py` | готово |
-| 7.9 | `test_notify_telegram.py`, `test_notify_discord.py` | готово |
-| 7.11–7.16 | `test_commands.py`, `test_roles.py` | готово |
-| 8.1 | тести вище, мережу блокує `conftest.py` | готово |
-| 8.2, 8.3 | README.md, CLAUDE.md | готово |
-| 9.1, 9.2, 9.4 | цей файл | готово |
-| 9.3 | лише без Docker: ті самі файли й залежності, що підуть в образ, пройшли перевірку процесу | **не перевірено** |
+| 2.1 | tests on 3.13 (before stage 8 on 3.12 too), versions in `uv.lock` | done, except the Docker build |
+| 2.2 | process | done |
+| 2.3 | `test_config.py`, `git check-ignore` | done |
+| 2.4 | `test_config.py`, `test_main.py`, process | done |
+| 2.5 | `test_poller.py`, `test_main.py`, the log of the process | done |
+| 3.1, 3.2 | `test_twitch.py`, `test_poller.py` | done |
+| 3.3 | `test_twitch.py`, `test_poller.py`, process | done |
+| 3.4, 3.5 | `test_poller.py`, `test_db.py`, process | done |
+| 3.6 | `test_tracker.py`, `test_poller.py` | done |
+| 4.1, 4.2, 4.5 | `test_notify_telegram.py`, `test_commands.py`, process | done |
+| 4.3, 4.6 | `test_notify_discord.py`, process | done |
+| 4.4 | `test_preview.py`, the real Twitch CDN | done |
+| 5.1, 5.3, 5.5 | `test_poller.py`, `test_tracker.py`, `test_db.py`, `test_commands.py`, process | done |
+| 5.2, 5.4 | `test_title_filter.py`, every example from SPEC.md | done |
+| 6.1–6.4 | `test_roles.py`, `test_commands.py`, process | done |
+| 7.1–7.3, 7.5–7.8, 7.10, 7.17 | `test_poller.py` | done |
+| 7.4 | `test_tracker.py`, `test_commands.py` | done |
+| 7.9 | `test_notify_telegram.py`, `test_notify_discord.py` | done |
+| 7.11–7.16 | `test_commands.py`, `test_roles.py` | done |
+| 8.1 | the tests above, `conftest.py` blocks the network | done |
+| 8.2, 8.3 | README.md, CLAUDE.md | done |
+| 9.1, 9.2, 9.4 | this file | done |
+| 9.3 | only without Docker: the same files and dependencies that go into the image passed the process check | **not checked** |
 
-## Не перевірено на справжніх токенах
+## Not checked with real tokens
 
-Із завідомо неправильними токенами справжні Twitch, Telegram і Discord відмовили так, як очікує бот. Зі справжніми не перевірено:
+With tokens that are known to be wrong, the real Twitch, Telegram and Discord refused in the way the bot expects. With real ones, these haven't been checked:
 
-- отримання й заміну токена Twitch, відповіді `/users` і `/streams`;
-- чи змінюється `stream_id` після обриву стріму;
-- фільтр на справжніх назвах стрімів;
-- надсилання в Telegram-канал і права бота в ньому;
-- вигляд embed у Discord і відсутність пінгів;
-- команди й кнопки у справжньому чаті;
-- назви кнопок і меню Twitch, Telegram і Discord, названі в README.md.
+- getting and replacing the Twitch token, the answers of `/users` and `/streams`;
+- whether `stream_id` changes after a stream drops;
+- the filter on real stream titles;
+- posting to the Telegram channel and the bot's rights there;
+- the Discord bot: the invite link, its rights in the channel, the button;
+- how the embed looks in Discord, and that it doesn't ping anyone;
+- commands and buttons in a real chat;
+- the names of buttons and menus of Twitch, Telegram and Discord mentioned in README.md.
