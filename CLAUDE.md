@@ -73,7 +73,8 @@ README.md describes how to start the bot with Docker.
 ## Commits
 
 - One stage, one commit. Small fixes between stages go separately.
-- The first line is a type and a summary in Ukrainian, up to 72 characters, for example `feat: фільтр за словом`. Types: `feat`, `fix`, `test`, `docs`, `chore`.
+- Messages are in English. The first line is a type and a summary, up to 72 characters, for example `feat: custom filter word`. Types: `feat`, `fix`, `test`, `docs`, `chore`.
+- Don't add a `Co-Authored-By` line, even if the tool you work with suggests it.
 - Look through `git diff --cached` before a commit: there must be no secrets.
 
 ## Don'ts

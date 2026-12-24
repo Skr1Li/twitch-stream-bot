@@ -62,6 +62,7 @@ The code is ready, all stages are done. Two steps are left:
 | Only what `.dockerignore` names gets into the image | An image can be built on a remote server, and `.env` must not get there |
 | The bot starts with `docker build` and `docker run`, without compose | There is only one container |
 | Secret scanning and push protection are on in the GitHub settings | The repository is public. If GitHub blocks a push, it has found something that looks like a token: remove it from the commit, don't skip the check |
+| Commit messages are in English and have no co-author line. On 2026-12-24 the old ones were rewritten this way, so every commit got a new hash | The repository is public and its documentation is in English, and the owner doesn't need the co-author line. At that moment nobody had forked it |
 
 ## Known problems
 
