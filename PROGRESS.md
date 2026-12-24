@@ -61,6 +61,7 @@ The code is ready, all stages are done. Two steps are left:
 | When the bot is being stopped, it finishes the current check | Otherwise a notification that is being sent could be lost |
 | Only what `.dockerignore` names gets into the image | An image can be built on a remote server, and `.env` must not get there |
 | The bot starts with `docker build` and `docker run`, without compose | There is only one container |
+| Secret scanning and push protection are on in the GitHub settings | The repository is public. If GitHub blocks a push, it has found something that looks like a token: remove it from the commit, don't skip the check |
 
 ## Known problems
 
