@@ -12,9 +12,10 @@ from aiogram.exceptions import TelegramNetworkError, TelegramNotFound, TelegramU
 from bot.access import Access
 from bot.config import Config, ConfigError, load_config
 from bot.db import DatabaseUnavailable, open_database
+from bot.delivery import Notifier
 from bot.handlers import create_dispatcher
 from bot.models import Target
-from bot.notify_discord import DiscordNotifier
+from bot.notify_discord import DiscordBotNotifier, DiscordWebhookNotifier
 from bot.notify_telegram import TelegramNotifier, create_session
 from bot.poller import Poller
 from bot.twitch import TwitchAccessDenied, TwitchClient, TwitchError
@@ -65,7 +66,7 @@ async def _run(config: Config) -> None:
             http,
             {
                 Target.TELEGRAM: TelegramNotifier(bot, config.channel_id),
-                Target.DISCORD: DiscordNotifier(http, config.discord_webhook_url),
+                Target.DISCORD: _discord_notifier(http, config),
             },
         )
         await _check_tokens(bot, twitch)
@@ -80,6 +81,12 @@ async def _run(config: Config) -> None:
                 bot, close_bot_session=False, tasks_shutdown_timeout=_SHUTDOWN_TIMEOUT
             )
             stop.set()
+
+
+def _discord_notifier(http: httpx.AsyncClient, config: Config) -> Notifier:
+    if config.discord_webhook_url is not None:
+        return DiscordWebhookNotifier(http, config.discord_webhook_url)
+    return DiscordBotNotifier(http, config.discord_bot_token, config.discord_channel_id)
 
 
 async def _check_tokens(bot: Bot, twitch: TwitchClient) -> None:

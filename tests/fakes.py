@@ -13,6 +13,10 @@ from bot.models import LiveStream, Streamer
 WEBHOOK_PATH = "/api/webhooks/123456789012345678/webhook-secret"
 WEBHOOK_URL = f"https://discord.com{WEBHOOK_PATH}"
 
+DISCORD_BOT_TOKEN = "MTIzNDU2.Gabcde.discord-secret"
+DISCORD_CHANNEL_ID = 1234567890123456789
+BOT_PATH = f"/api/v10/channels/{DISCORD_CHANNEL_ID}/messages"
+
 
 def client_for(*servers) -> httpx.AsyncClient:
     """HTTP-клієнт, для якого існують лише ці сервери."""
@@ -125,7 +129,7 @@ class DiscordMessage:
 
 
 class FakeDiscord:
-    """Приймає повідомлення вебхука й відхиляє ті, які відхилив би Discord."""
+    """Приймає повідомлення вебхука й бота, відхиляє ті, які відхилив би Discord."""
 
     hosts = ("discord.com",)
 
@@ -139,20 +143,24 @@ class FakeDiscord:
         self.requests.append(request)
         if self.broken is not None and (failure := self.broken(request)) is not None:
             return failure
-        if request.method != "POST" or request.url.path != WEBHOOK_PATH:
-            return httpx.Response(404, json={"message": "Unknown Webhook", "code": 10015})
-        message = _read_webhook(request)
-        if problem := _embed_problem(message):
+        by_bot = "/channels/" in request.url.path
+        if by_bot and request.headers.get("Authorization") != f"Bot {DISCORD_BOT_TOKEN}":
+            return httpx.Response(401, json={"message": "401: Unauthorized", "code": 0})
+        if request.method != "POST" or request.url.path not in (WEBHOOK_PATH, BOT_PATH):
+            unknown = ("Unknown Channel", 10003) if by_bot else ("Unknown Webhook", 10015)
+            return httpx.Response(404, json=dict(zip(("message", "code"), unknown, strict=True)))
+        message = _read_discord(request)
+        if problem := _embed_problem(message) or _button_problem(message):
             return httpx.Response(400, json={"message": problem, "code": 50035})
         self.messages.append(message)
-        if request.url.params.get("wait") != "true":
+        if not by_bot and request.url.params.get("wait") != "true":
             return httpx.Response(204)
         return httpx.Response(
             200, json={"id": str(len(self.messages)), "type": 0, **message.payload}
         )
 
 
-def _read_webhook(request: httpx.Request) -> DiscordMessage:
+def _read_discord(request: httpx.Request) -> DiscordMessage:
     content_type = request.headers["Content-Type"]
     if content_type == "application/json":
         return DiscordMessage(json.loads(request.content), {})
@@ -187,6 +195,19 @@ def _embed_problem(message: DiscordMessage) -> str | None:
         and image.removeprefix("attachment://") not in message.files
     ):
         return "image: referenced attachment not found"
+    return None
+
+
+def _button_problem(message: DiscordMessage) -> str | None:
+    """Вимоги до кнопки-посилання: вона лежить у рядку, має адресу й не має custom_id."""
+    for row in message.payload.get("components", []):
+        if row["type"] != 1:
+            return "components: buttons must be inside an action row"
+        for button in row["components"]:
+            if (button["type"], button["style"]) != (2, 5) or "custom_id" in button:
+                return "components: not a link button"
+            if not 1 <= len(button["label"]) <= 80 or not 1 <= len(button["url"]) <= 512:
+                return "components: wrong length of label or url"
     return None
 
 

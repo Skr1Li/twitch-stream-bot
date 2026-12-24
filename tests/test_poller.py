@@ -10,13 +10,13 @@ from aiogram.methods import SendMessage, SendPhoto
 
 from bot.db import open_database
 from bot.models import Setting, Streamer, Target
-from bot.notify_discord import DiscordNotifier
+from bot.notify_discord import DiscordBotNotifier, DiscordWebhookNotifier
 from bot.notify_telegram import TelegramNotifier
 from bot.poller import Poller
 from bot.twitch import TwitchClient
 from tests.conftest import CHANNEL_ID
 from tests.factories import NOW, OLENKA, TARAS, live, minutes
-from tests.fakes import WEBHOOK_URL, client_for
+from tests.fakes import DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID, WEBHOOK_URL, client_for
 
 WORDS = ("полуниця",)
 WITH = "Граємо на Полуниці"
@@ -40,7 +40,7 @@ def make_poller(telegram, http):
             http,
             {
                 Target.TELEGRAM: TelegramNotifier(telegram.bot, CHANNEL_ID),
-                Target.DISCORD: DiscordNotifier(http, WEBHOOK_URL),
+                Target.DISCORD: DiscordWebhookNotifier(http, WEBHOOK_URL),
                 **notifiers,
             },
         )
@@ -53,6 +53,19 @@ async def poller(db, make_poller):
     await db.add_streamer(OLENKA)
     await db.add_streamer(TARAS)
     return make_poller(db)
+
+
+@pytest.fixture
+async def poller_with_discord_bot(db, make_poller, http):
+    """Те саме, але в Discord пише бот, а не вебхук."""
+    await db.add_streamer(OLENKA)
+    await db.add_streamer(TARAS)
+    return make_poller(db, discord=DiscordBotNotifier(http, DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID))
+
+
+@pytest.fixture(params=["poller", "poller_with_discord_bot"])
+def any_poller(request):
+    return request.getfixturevalue(request.param)
 
 
 @pytest.fixture
@@ -423,6 +436,49 @@ async def test_deleted_webhook_is_left_alone(twitch, discord, poller, in_telegra
     assert "вебхук Discord видалено" in error.getMessage()
 
 
+# Discord: бот замість вебхука
+
+
+async def test_discord_bot_announces_stream_once(twitch, poller_with_discord_bot, in_discord):
+    twitch.live = [live(OLENKA), live(TARAS)]
+
+    for minute in range(3):
+        await poller_with_discord_bot.check(NOW + minutes(minute))
+
+    assert in_discord() == ["Olenka", "Taras"]
+
+
+async def test_discord_bot_writes_as_soon_as_it_gets_rights(
+    twitch, discord, poller_with_discord_bot, in_telegram, in_discord
+):
+    twitch.live = [live(OLENKA)]
+    discord.broken = lambda request: httpx.Response(403, json={"code": 50013})
+
+    for minute in range(2):
+        await poller_with_discord_bot.check(NOW + minutes(minute))
+    assert len(discord.requests) == 2
+    assert in_telegram() == ["Olenka"]
+
+    discord.broken = None
+    await poller_with_discord_bot.check(NOW + minutes(2))
+    assert in_discord() == ["Olenka"]
+
+
+async def test_discord_bot_with_wrong_token_is_left_alone(
+    twitch, discord, poller_with_discord_bot, in_telegram, caplog
+):
+    twitch.live = [live(OLENKA), live(TARAS)]
+    discord.broken = lambda request: httpx.Response(401, json={"message": "401: Unauthorized"})
+
+    for minute in range(3):
+        await poller_with_discord_bot.check(NOW + minutes(minute))
+
+    assert len(discord.requests) == 1
+    assert in_telegram() == ["Olenka", "Taras"]
+    [error] = [record for record in caplog.records if record.levelname == "ERROR"]
+    assert "DISCORD_BOT_TOKEN" in error.getMessage()
+
+
 # Прев'ю
 
 
@@ -450,11 +506,12 @@ async def test_preview_is_loaded_once_for_both_targets(twitch, channel, discord,
 # Журнал
 
 
-async def test_secrets_do_not_get_into_log(twitch, discord, poller, caplog):
+async def test_secrets_do_not_get_into_log(twitch, discord, any_poller, caplog):
     twitch.live = [live(OLENKA, title=WITH)]
 
     def fail(request):
-        raise httpx.ReadTimeout(f"збій {request.url}", request=request)
+        sent = f"{request.url} {request.headers.get('Authorization')}"
+        raise httpx.ReadTimeout(f"збій {sent}", request=request)
 
     for broken in [
         fail,
@@ -463,15 +520,15 @@ async def test_secrets_do_not_get_into_log(twitch, discord, poller, caplog):
     ]:
         discord.broken = broken
         twitch.live = [live(OLENKA, title=WITH, stream_id=str(broken), started_at=NOW)]
-        await poller.check(NOW)
+        await any_poller.check(NOW)
     twitch.broken = fail
-    await poller.check(NOW)
+    await any_poller.check(NOW)
 
     own = [record for record in caplog.records if record.name.startswith("bot.")]
     assert own
     for record in own:
-        assert "webhook-secret" not in caplog.handler.format(record)
-        assert "client-secret" not in caplog.handler.format(record)
+        for secret in ("webhook-secret", "discord-secret", "client-secret"):
+            assert secret not in caplog.handler.format(record)
 
 
 # Розклад

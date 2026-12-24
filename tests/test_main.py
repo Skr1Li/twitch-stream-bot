@@ -8,12 +8,14 @@ from aiogram.exceptions import TelegramNetworkError, TelegramUnauthorizedError
 from aiogram.methods import GetMe
 
 from bot.__main__ import main, setup_logging
-from bot.notify_discord import DiscordNotifier
+from bot.models import Target
+from bot.notify_discord import DiscordBotNotifier, DiscordWebhookNotifier
 from bot.notify_telegram import create_session
+from bot.poller import Poller
 from bot.twitch import TwitchAccessDenied, TwitchClient, TwitchError
 from tests.factories import live
-from tests.fakes import WEBHOOK_URL, client_for
-from tests.test_config import VALID
+from tests.fakes import DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID, WEBHOOK_URL, client_for
+from tests.test_config import VALID, VALID_BOT
 
 
 @pytest.fixture(autouse=True)
@@ -123,6 +125,29 @@ def test_bot_uses_connection_that_gives_up_early(env, monkeypatch, polling):
     assert used == [session]
 
 
+@pytest.mark.parametrize(
+    ("settings", "expected"),
+    [(VALID, DiscordWebhookNotifier), (VALID_BOT, DiscordBotNotifier)],
+    ids=["вебхук", "бот"],
+)
+def test_discord_is_written_the_way_settings_say(env, monkeypatch, polling, settings, expected):
+    twitch_answers_with(TwitchError("Twitch не відповідає"), monkeypatch)
+    for name in {**VALID, **VALID_BOT}:
+        monkeypatch.setenv(name, settings.get(name, ""))
+    used = []
+
+    class SpyPoller(Poller):
+        def __init__(self, db, twitch, http, notifiers):
+            used.append(type(notifiers[Target.DISCORD]))
+            super().__init__(db, twitch, http, notifiers)
+
+    monkeypatch.setattr("bot.__main__.Poller", SpyPoller)
+
+    main()
+
+    assert used == [expected]
+
+
 def test_old_webhook_does_not_block_commands(env, monkeypatch, polling):
     """Поки в бота є вебхук від іншого сервісу, Telegram не віддає команди."""
     twitch_answers_with(TwitchError("Twitch не відповідає"), monkeypatch)
@@ -132,12 +157,14 @@ def test_old_webhook_does_not_block_commands(env, monkeypatch, polling):
     assert polling == ["вебхук знято", "команди"]
 
 
-async def test_log_does_not_show_webhook_address(discord, caplog):
+async def test_log_does_not_show_discord_secrets(discord, caplog):
     caplog.set_level(logging.DEBUG)
     setup_logging()
 
     async with client_for(discord) as http:
-        await DiscordNotifier(http, WEBHOOK_URL).send(live(), None)
+        await DiscordWebhookNotifier(http, WEBHOOK_URL).send(live(), None)
+        await DiscordBotNotifier(http, DISCORD_BOT_TOKEN, DISCORD_CHANNEL_ID).send(live(), None)
 
-    assert discord.messages
+    assert len(discord.messages) == 2
     assert "webhook-secret" not in caplog.text
+    assert "discord-secret" not in caplog.text
